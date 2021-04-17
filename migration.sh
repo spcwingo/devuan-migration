@@ -1,5 +1,3 @@
-
-
 #!/bin/sh 
 #############################################################
 # Buster with Gnome DE to Beowulf migrator v.1.2            #
