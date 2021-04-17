@@ -1,11 +1,16 @@
+
+
 #!/bin/sh 
 #############################################################
-# Buster-Beowulf Gnome DE migrator v.1.1                    #
+# Buster with Gnome DE to Beowulf migrator v.1.2            #
 #                                                           #
 # farmatito (c) 2021 <farmatito@tiscali.it> GPLv2           #
 # Script to migrate a standard debian buster 10.9 setup     #
 # with gnome desktop to devuan beowulf 3.x.                 #
 #############################################################
+
+# CURRENT DEVUAN KEYRING PACKAGE
+DEVUAN_KEYRING="devuan-keyring_2017.10.03_all.deb"
 
 # DISCLAIMER #
 echo "WARNING USE AT YOUR OWN RISK."
@@ -36,11 +41,11 @@ if test -x /usr/bin/wget ; then
 fi
 
 # DOWNLOAD DEVUAN KEYRING
-/usr/bin/wget http://deb.devuan.org/devuan/pool/main/d/devuan-keyring/devuan-keyring_2017.10.03_all.deb
+/usr/bin/wget http://deb.devuan.org/devuan/pool/main/d/devuan-keyring/"$DEVUAN_KEYRING"
 
 # INSTALL DEVUAN KEYRING
-/usr/bin/dpkg -i devuan-keyring_2017.10.03_all.deb
-/bin/rm -f devuan-keyring_2017.10.03_all.deb
+/usr/bin/dpkg -i "$DEVUAN_KEYRING"
+/bin/rm -f "$DEVUAN_KEYRING"
 # UPDATE
 /usr/bin/apt update
 
@@ -184,9 +189,11 @@ read DUMMY
 
 # BOOM. THIS IS SUPER UGLY.
 echo 1 > /proc/sys/kernel/sysrq
-echo r > /proc/sysrq-trigger
-echo e > /proc/sysrq-trigger
-echo i > /proc/sysrq-trigger
+#echo r > /proc/sysrq-trigger
+#echo e > /proc/sysrq-trigger
+#echo i > /proc/sysrq-trigger
+/usr/bin/killall -SIGTERM
+/usr/bin/killall -SIGKILL
 echo s > /proc/sysrq-trigger
 echo u > /proc/sysrq-trigger
 echo b > /proc/sysrq-trigger
