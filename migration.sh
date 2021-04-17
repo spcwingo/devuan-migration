@@ -1,6 +1,6 @@
 #!/bin/sh
 #############################################################
-# Buster to Beowulf migrator v.1.4 for desktops             #
+# Buster to Beowulf migrator v.1.5 for desktops             #
 #                                                           #
 # farmatito (c) 2021 <farmatito@tiscali.it> GPLv2           #
 # Script to migrate a standard debian buster 10.9 desktop   #
@@ -9,12 +9,14 @@
 # 1) GNOME                                                  #
 # 2) LXDE                                                   #
 # 3) LXQT                                                   #
+# 4) XFCE                                                   #
 #############################################################
 
 FOUND_DE=0
 GNOME=0
 LXDE=0
 LXQT=0
+XFCE=0
 INSTALL_SLIM=0
 INSTALL_DBUS=0
 # CURRENT DEVUAN KEYRING PACKAGE
@@ -23,13 +25,19 @@ DEVUAN_KEYRING="devuan-keyring_2017.10.03_all.deb"
 # DISCLAIMER #
 echo "WARNING USE AT YOUR OWN RISK."
 echo "THIS SCRIPT CAN BREAK YOUR SYSTEM"
-echo "AND YOU WILL LOOSE YOUR DATA."
+echo "BACKUP YOUR DATA FIRST."
 echo "Are you sure? [y|N]"
 read -r ANS
 if test "x$ANS" != "xy" ; then
 	exit 0
 fi
 
+# CHECK FOR ROOT
+ID=$(/usr/bin/id -u)
+if test $ID -ne 0 ; then
+	echo "You need root permissions to run this script. Exiting..."
+	exit 1
+fi
 # SET PATH
 export PATH=$PATH:/usr/bin:/bin:/usr/sbin:/sbin
 
@@ -54,6 +62,14 @@ else
 			LXQT=1
 			FOUND_DE=1
 			INSTALL_DBUS=1
+		else
+			/usr/bin/dpkg -L task-xfce-desktop > /dev/null 2>&1
+			if test $? -eq 0 ; then
+				echo "Detected XFCE DE"
+				XFCE=1
+				FOUND_DE=1
+				INSTALL_DBUS=1
+			fi
 		fi
 	fi
 fi
@@ -92,9 +108,14 @@ if test $? -ne 0 ; then
 	exit 1
 fi
 
+# STOP THE TIMERS FOR APT TO AVOID INTERFERENCES (FILE LOCKS)
+/usr/bin/systemctl stop apt-daily.timer
+/usr/bin/systemctl stop apt-daily-upgrade.timer
+
 # INSTALL DEVUAN KEYRING
 /usr/bin/dpkg -i "$DEVUAN_KEYRING"
 /bin/rm -f "$DEVUAN_KEYRING"
+
 # UPDATE
 /usr/bin/apt update
 
@@ -104,14 +125,28 @@ if test $GNOME -eq 1 ; then
 	# DISABLE GDM3 TO AVOID BLACK SCREEN AT REBOOT
 	/usr/bin/systemctl disable gdm3
 fi
+
 if test $LXDE -eq 1 ; then
 	/usr/bin/apt install task-lxde-desktop debian-pulseaudio-config-override -y
 fi
+
 if test $LXQT -eq 1 ; then
 	echo "* Select Lightdm as Display manager when prompted!                            *"
 	echo "* Hit Enter to continue                                                       *"
 	read -r DUMMY
 	/usr/bin/apt install task-lxqt-desktop debian-pulseaudio-config-override -y
+fi
+
+if test $XFCE -eq 1 ; then
+	# Don't install recommends for task-xfce-desktop as it sucks in wicd but
+	# migrating user is used to network-manager and this will spoil his experience.
+	# This will also result in wicd being installed together with NetworkManager
+	# at first boot which spells trouble.
+	/usr/bin/apt install task-xfce-desktop --no-install-recommends -y
+	/usr/bin/apt install debian-pulseaudio-config-override -y
+	# Set network-manager to manually installed or it will be autoremoved later.
+	/usr/bin/apt install network-manager -y
+	/usr/bin/apt install network-manager-gnome -y
 fi
 
 # DOWNLOAD PACKAGES FOR LATER USE
@@ -133,6 +168,7 @@ if test $INSTALL_DBUS -eq 1 ; then
 	/usr/bin/apt-get download dbus-x11
 	/usr/bin/apt-get download libdbus-1-3
 fi
+
 # REMOVE SOME SYSTEMD RELATED PACKAGES THAT GET IN THE WAY
 /usr/bin/dpkg --purge --force-all dbus-user-session
 /usr/bin/dpkg --purge --force-all iio-sensor-proxy
@@ -145,6 +181,7 @@ fi
 #/usr/bin/dpkg --purge --force-all fonts-quicksand
 /usr/bin/dpkg --purge --force-all udev
 /usr/bin/dpkg --purge --force-all libudev1
+
 # DETECT LIBSYSTEMD AND SAVE A COPY TO KEEP APT HAPPY
 LIBSYSTEMD=$(/usr/bin/dpkg -L libsystemd0 | /usr/bin/grep ".so.0.")
 /usr/bin/cp "$LIBSYSTEMD" "$LIBSYSTEMD".bak
@@ -173,6 +210,7 @@ if test $INSTALL_DBUS -eq 1 ; then
 	/usr/bin/dpkg -i --force-all ./dbus-x11*.deb
 	/usr/bin/dpkg -i --force-all ./libdbus*.deb
 fi
+
 # CLEANUP
 /bin/rm -f util-linux*.deb
 /bin/rm -f libelogind0*.deb
@@ -228,11 +266,11 @@ fi
 echo "*  and run: reboot                                                             *"
 echo "********************************************************************************"
 
-# WAIT FOR USER TO READ
-echo "Hit Enter to continue"
-read -r DUMMY
-
 if test $LXQT -eq 1 -o $LXDE -eq 1 ; then
+	# WAIT FOR USER TO READ
+	echo "Hit Enter to continue"
+	read -r DUMMY
+
 	echo "Do you want to edit /etc/network/interfaces now? [y|n]"
 	read -r ANS
 	if test "x$ANS" = "xy" ; then
@@ -241,13 +279,13 @@ if test $LXQT -eq 1 -o $LXDE -eq 1 ; then
 	fi
 fi
 
-# CLEANUP
-/bin/rm -f /etc/apt/preferences.d/beowulf
-/bin/rm -f "$LIBSYSTEMD"
-
 # DONE
 echo "Hit Enter to reboot"
 read -r DUMMY
+
+# CLEANUP
+/bin/rm -f /etc/apt/preferences.d/beowulf
+/bin/rm -f "$LIBSYSTEMD"
 
 # SYSTEMD IS STILL RUNNING SO USE IT FOR A CLEANER REBOOT
 /usr/bin/systemctl reboot
