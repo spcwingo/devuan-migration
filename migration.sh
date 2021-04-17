@@ -44,7 +44,7 @@ if test $ID -ne 0 ; then
 	exit 1
 fi
 
-# TEST NETWORK AS MIGRATION WILL FAIL IF NOT ONLINE (keep full path for /bin/echo as we don't want the shell builtin here) 
+# TEST NETWORK AS MIGRATION WILL FAIL IF NOT ONLINE
 NETWORK=$(printf "GET /nm HTTP/1.1\\r\\nHost: network-test.debian.org\\r\\n\\r\\n" | nc -w1 network-test.debian.org 80 | grep -c "NetworkManager is online")
 if test $NETWORK -ne 1 ; then
 	NETWORK=$(printf "GET /ncsi.txt HTTP/1.1\\r\\nHost: www.msftncsi.com\\r\\n\\r\\n" | nc -w1 www.msftncsi.com 80 | grep -c "Microsoft NCSI")
