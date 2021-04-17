@@ -1,6 +1,6 @@
 #!/bin/sh
 #############################################################
-# Buster to Beowulf migrator v.1.7 for desktops             #
+# Buster to Beowulf migrator v.1.8 for desktops             #
 #                                                           #
 # farmatito (c) 2021 <farmatito@tiscali.it> GPLv2           #
 # Script to migrate a standard debian buster 10.9 desktop   #
@@ -12,6 +12,7 @@
 # 4) XFCE                                                   #
 # 5) KDE                                                    #
 # 6) MATE                                                   #
+# 7) CINNAMON                                               #
 #############################################################
 
 FOUND_DE=0
@@ -21,13 +22,39 @@ LXQT=0
 XFCE=0
 KDE=0
 MATE=0
+CINNAMON=0
+NETWORK=0
 INSTALL_SLIM=0
 INSTALL_DBUS=0
 _CONTRIB=""
 _NONFREE=""
 
+# PROGRAMS NEEDED
+
 # CURRENT DEVUAN KEYRING PACKAGE
 DEVUAN_KEYRING="devuan-keyring_2017.10.03_all.deb"
+
+# SET PATH
+export PATH=$PATH:/usr/sbin:/sbin
+
+# CHECK FOR ROOT
+ID=$(id -u)
+if test $ID -ne 0 ; then
+	echo "You need root permissions to run this script. Exiting..."
+	exit 1
+fi
+
+# TEST NETWORK AS MIGRATION WILL FAIL IF NOT ONLINE (keep full path for /bin/echo as we don't want the shell builtin here) 
+NETWORK=$(printf "GET /nm HTTP/1.1\\r\\nHost: network-test.debian.org\\r\\n\\r\\n" | nc -w1 network-test.debian.org 80 | grep -c "NetworkManager is online")
+if test $NETWORK -ne 1 ; then
+	NETWORK=$(printf "GET /ncsi.txt HTTP/1.1\\r\\nHost: www.msftncsi.com\\r\\n\\r\\n" | nc -w1 www.msftncsi.com 80 | grep -c "Microsoft NCSI")
+	if test $NETWORK -ne 1 ; then
+		echo "Your network seems to be down. "
+		echo "Cannot connect to the Internet. Exiting..." 
+		exit 1
+	fi
+fi
+#echo "Network Connectivity Status: OK"
 
 # DISCLAIMER #
 echo "Warning use at your own risk. BACKUP YOUR DATA FIRST!!!"
@@ -37,58 +64,86 @@ if test "x$ANS" != "xy" -a "x$ANS" != "xY"; then
 	exit 0
 fi
 
-# CHECK FOR ROOT
-ID=$(/usr/bin/id -u)
-if test $ID -ne 0 ; then
-	echo "You need root permissions to run this script. Exiting..."
+# INSTALL NTPDATE IF NEEDED
+NTPDATE=$(which ntpdate-debian)
+if test -x "$NTPDATE" ; then
+	echo "ntpdate-debian is already installed...good"
+	# Wrong date and time is one of the causes of failure of apt update 
+	# and subsequent devuan deb packages download which breaks 
+	# the migration process, so we ensure that date and time are set correctly
+else
+	apt install ntpdate
+fi
+echo "Setting date and time with ntpdate-debian"
+ntpdate-debian
+
+# INSTALL WGET IF NEEDED
+WGET=$(which wget)
+if test -x "$WGET" ; then
+	echo "wget is already installed...good"
+else
+	apt install wget
+fi
+
+# DOWNLOAD DEVUAN KEYRING AND IMPLICIT TEST FOR NETWORK
+wget http://deb.devuan.org/devuan/pool/main/d/devuan-keyring/"$DEVUAN_KEYRING"
+if test $? -ne 0 ; then
+	echo "Could not download Devuan Keyring: $DEVUAN_KEYRING"
+	echo "Exiting..."
 	exit 1
 fi
 
-# SET PATH
-export PATH=$PATH:/usr/bin:/bin:/usr/sbin:/sbin
-
 # INSTALL BEOWULF PACKAGES TO INIT MIGRATION
-/usr/bin/dpkg -L task-gnome-desktop > /dev/null 2>&1
+dpkg -L task-gnome-desktop > /dev/null 2>&1
 if test $? -eq 0 ; then
 	echo "Detected GNOME DE"
 	GNOME=1
 	FOUND_DE=1
 	INSTALL_SLIM=1
+	INSTALL_DBUS=1
 else
-	/usr/bin/dpkg -L task-lxde-desktop > /dev/null 2>&1
+	dpkg -L task-lxde-desktop > /dev/null 2>&1
 	if test $? -eq 0 ; then
 		echo "Detected LXDE DE"
 		LXDE=1
 		FOUND_DE=1
 		INSTALL_DBUS=1
 	else
-		/usr/bin/dpkg -L task-lxqt-desktop > /dev/null 2>&1
+		dpkg -L task-lxqt-desktop > /dev/null 2>&1
 		if test $? -eq 0 ; then
 			echo "Detected LXQT DE"
 			LXQT=1
 			FOUND_DE=1
 			INSTALL_DBUS=1
 		else
-			/usr/bin/dpkg -L task-xfce-desktop > /dev/null 2>&1
+			dpkg -L task-xfce-desktop > /dev/null 2>&1
 			if test $? -eq 0 ; then
 				echo "Detected XFCE DE"
 				XFCE=1
 				FOUND_DE=1
 				INSTALL_DBUS=1
 			else
-				/usr/bin/dpkg -L task-kde-desktop > /dev/null 2>&1
+				dpkg -L task-kde-desktop > /dev/null 2>&1
 				if test $? -eq 0 ; then
 					echo "Detected KDE DE"
 					KDE=1
 					FOUND_DE=1
 					INSTALL_DBUS=1
 				else
-					/usr/bin/dpkg -L task-mate-desktop > /dev/null 2>&1
+					dpkg -L task-mate-desktop > /dev/null 2>&1
 					if test $? -eq 0 ; then
 						echo "Detected MATE DE"
 						MATE=1
 						FOUND_DE=1
 						INSTALL_DBUS=1
+					else
+						dpkg -L task-cinnamon-desktop > /dev/null 2>&1
+						if test $? -eq 0 ; then
+							echo "Detected CINNAMON DE"
+							CINNAMON=1
+							FOUND_DE=1
+							INSTALL_DBUS=1
+						fi
 					fi
 				fi
 			fi
@@ -108,13 +163,13 @@ fi
 # RESTORE OLD SU BEHAVIOUR - no keep as before
 #echo "ALWAYS_SET_PATH yes" > /etc/default/su
 
-echo "Do you want contrib repos to be added to your apt sources? [y|n]"
+echo "Do you want contrib repos to be included in your apt sources? [y|n]"
 read -r ANS
 if test "x$ANS" = "xy" -o "x$ANS" = "xY"; then
 	_CONTRIB=" contrib"
 fi
 
-echo "Do you want non-free repos to be added to your apt sources? [y|n]"
+echo "Do you want non-free repos to be included in your apt sources? [y|n]"
 read -r ANS
 if test "x$ANS" = "xy" -o "x$ANS" = "xY"; then
 	_NONFREE=" non-free"
@@ -130,179 +185,224 @@ fi
   echo "Pin: origin \"deb.devuan.org\""; \
   echo "Pin-Priority: 900"; } > /etc/apt/preferences.d/beowulf
 
-# INSTALL WGET IF NEEDED
-if test -x /usr/bin/wget ; then
-	echo "wget is already installed...good"
-else
-	/usr/bin/apt install wget
-fi
-
-# DOWNLOAD DEVUAN KEYRING AND IMPLICIT TEST FOR NETWORK
-/usr/bin/wget http://deb.devuan.org/devuan/pool/main/d/devuan-keyring/"$DEVUAN_KEYRING"
-if test $? -ne 0 ; then
-	echo "Could not download Devuan Keyring: $DEVUAN_KEYRING"
-	# DO CLEANUP HERE?
-	# rm /etc/apt/preferences.d/beowulf
-	# HOW TO REMOVE BUSTER REPOS FORM /etc/apt/sources.list?
-	echo "Exiting..."
-	exit 1
-fi
-
 # STOP THE TIMERS FOR APT TO AVOID INTERFERENCES (FILE LOCKS)
-/usr/bin/systemctl stop apt-daily.timer
-/usr/bin/systemctl stop apt-daily-upgrade.timer
+systemctl stop apt-daily.timer
+systemctl stop apt-daily-upgrade.timer
 
 # INSTALL DEVUAN KEYRING
-/usr/bin/dpkg -i "$DEVUAN_KEYRING"
-/bin/rm -f "$DEVUAN_KEYRING"
+dpkg -i "$DEVUAN_KEYRING"
+rm -f "$DEVUAN_KEYRING"
 
 # UPDATE
-/usr/bin/apt update
+apt update
 
 # INSTALL BEOWULF PACKAGES TO INIT MIGRATION
 if test $GNOME -eq 1 ; then
-	/usr/bin/apt install task-gnome-desktop debian-pulseaudio-config-override -y
+	apt install task-gnome-desktop debian-pulseaudio-config-override -y
 	# DISABLE GDM3 TO AVOID BLACK SCREEN AT REBOOT
-	/usr/bin/systemctl disable gdm3
+	systemctl disable gdm3
 fi
 
 if test $LXDE -eq 1 ; then
-	/usr/bin/apt install task-lxde-desktop debian-pulseaudio-config-override -y
+	apt install task-lxde-desktop debian-pulseaudio-config-override -y
 fi
 
 if test $LXQT -eq 1 ; then
 	echo "* Select Lightdm as Display manager when prompted!                            *"
 	echo "* Hit Enter to continue                                                       *"
 	read -r DUMMY
-	/usr/bin/apt install task-lxqt-desktop debian-pulseaudio-config-override -y
+	apt install task-lxqt-desktop debian-pulseaudio-config-override -y
 fi
 
 if test $XFCE -eq 1 ; then
 	# Don't install recommends for task-xfce-desktop as it sucks in wicd but
 	# migrating user is used to network-manager and this will spoil his experience.
-	/usr/bin/apt install task-xfce-desktop --no-install-recommends -y
-	/usr/bin/apt install debian-pulseaudio-config-override -y
+	apt install task-xfce-desktop --no-install-recommends -y
+	apt install debian-pulseaudio-config-override -y
 	# Set network-manager to manually installed or it will be autoremoved later.
-	/usr/bin/apt install network-manager -y
-	/usr/bin/apt install network-manager-gnome -y
+	apt install network-manager -y
+	apt install network-manager-gnome -y
 fi
 
 if test $KDE -eq 1 ; then
 	echo "* Select slim as Display manager when prompted!                               *"
 	echo "* Hit Enter to continue                                                       *"
 	read -r DUMMY
-	/usr/bin/apt install task-kde-desktop slim --no-install-recommends -y
-	/usr/bin/apt install debian-pulseaudio-config-override -y
-	/usr/bin/systemctl disable sddm
-	/usr/bin/systemctl disable slim
-	#/usr/bin/apt install network-manager -y
-	#/usr/bin/apt install plasm-nm -y
+	apt install task-kde-desktop slim --no-install-recommends -y
+	apt install debian-pulseaudio-config-override -y
+	systemctl disable sddm
+	systemctl disable slim
+	#apt install network-manager -y
+	#apt install plasm-nm -y
 fi
 
 if test $MATE -eq 1 ; then
 	# Don't install recommends for task-mate-desktop as it sucks in wicd but
 	# migrating user is used to network-manager and this will spoil his experience.
-	/usr/bin/apt install task-mate-desktop --no-install-recommends -y
-	/usr/bin/apt install debian-pulseaudio-config-override -y
+	apt install task-mate-desktop --no-install-recommends -y
+	apt install debian-pulseaudio-config-override -y
 	# Set network-manager to manually installed or it will be autoremoved later.
-	/usr/bin/apt install network-manager -y
-	/usr/bin/apt install network-manager-gnome -y
+	apt install network-manager -y
+	apt install network-manager-gnome -y
 fi
 
+if test $CINNAMON -eq 1 ; then
+	apt install task-cinnamon-desktop debian-pulseaudio-config-override -y
+	#apt install network-manager -y
+	#apt install network-manager-gnome -y
+fi
 
 # DOWNLOAD PACKAGES FOR LATER USE
-# TODO CHECK AND RETRY IF DOWNLOAD FAILED?
-/usr/bin/apt-get download util-linux
-/usr/bin/apt-get download libelogind0
-/usr/bin/apt-get download libpam-elogind
-/usr/bin/apt-get download elogind
-/usr/bin/apt-get download init
-/usr/bin/apt-get download sysvinit-core
-/usr/bin/apt-get download initscripts
-/usr/bin/apt-get download sysv-rc
-/usr/bin/apt-get download insserv
-/usr/bin/apt-get download startpar
-/usr/bin/apt-get download util-linux
-/usr/bin/apt-get download eudev
-/usr/bin/apt-get download libeudev1
+apt-get download util-linux
+if test $? -ne 0 ; then
+	echo "Failed to download util-linux, exiting..."
+	exit 1
+fi
+apt-get download libelogind0
+if test $? -ne 0 ; then
+	echo "Failed to download libelogind0, exiting..."
+	exit 1
+fi
+apt-get download libpam-elogind
+if test $? -ne 0 ; then
+	echo "Failed to download libpam-elogind, exiting..."
+	exit 1
+fi
+apt-get download elogind
+if test $? -ne 0 ; then
+	echo "Failed to download elogind, exiting..."
+	exit 1
+fi
+apt-get download init
+if test $? -ne 0 ; then
+	echo "Failed to download init, exiting..."
+	exit 1
+fi
+apt-get download sysvinit-core
+if test $? -ne 0 ; then
+	echo "Failed to download sysvinit-core, exiting..."
+	exit 1
+fi
+apt-get download initscripts
+if test $? -ne 0 ; then
+	echo "Failed to download initscripts, exiting..."
+	exit 1
+fi
+apt-get download sysv-rc
+if test $? -ne 0 ; then
+	echo "Failed to download sysv-rc, exiting..."
+	exit 1
+fi
+apt-get download insserv
+if test $? -ne 0 ; then
+	echo "Failed to download insserv, exiting..."
+	exit 1
+fi
+apt-get download startpar
+if test $? -ne 0 ; then
+	echo "Failed to download startpar, exiting..."
+	exit 1
+fi
+apt-get download eudev
+if test $? -ne 0 ; then
+	echo "Failed to download eudev, exiting..."
+	exit 1
+fi
+apt-get download libeudev1
+if test $? -ne 0 ; then
+	echo "Failed to download libeudev1, exiting..."
+	exit 1
+fi
 if test $INSTALL_DBUS -eq 1 ; then
-	/usr/bin/apt-get download dbus
-	/usr/bin/apt-get download dbus-x11
-	/usr/bin/apt-get download libdbus-1-3
+	apt-get download dbus
+	if test $? -ne 0 ; then
+		echo "Failed to download dbus, exiting..."
+		exit 1
+	fi
+	apt-get download dbus-x11
+	if test $? -ne 0 ; then
+		echo "Failed to download dbus-x11, exiting..."
+		exit 1
+	fi
+	apt-get download libdbus-1-3
+	if test $? -ne 0 ; then
+		echo "Failed to download libdbus-1-3, exiting..."
+		exit 1
+	fi
 fi
 
 # REMOVE SOME SYSTEMD RELATED PACKAGES THAT GET IN THE WAY
-/usr/bin/dpkg --purge --force-all dbus-user-session
-/usr/bin/dpkg --purge --force-all iio-sensor-proxy
-/usr/bin/dpkg --purge --force-all libnss-systemd
-/usr/bin/dpkg --purge --force-all libpam-systemd
-/usr/bin/dpkg --purge --force-all plymouth-label
-/usr/bin/dpkg --purge --force-all plymouth
-/usr/bin/dpkg --purge --force-all libplymouth4
+dpkg --purge --force-all dbus-user-session
+dpkg --purge --force-all iio-sensor-proxy
+dpkg --purge --force-all libnss-systemd
+dpkg --purge --force-all libpam-systemd
+dpkg --purge --force-all plymouth-label
+dpkg --purge --force-all plymouth
+dpkg --purge --force-all libplymouth4
 # Don't remove breaks desktop-base
-#/usr/bin/dpkg --purge --force-all fonts-quicksand
-/usr/bin/dpkg --purge --force-all udev
-/usr/bin/dpkg --purge --force-all libudev1
+#dpkg --purge --force-all fonts-quicksand
+dpkg --purge --force-all udev
+dpkg --purge --force-all libudev1
 
 # DETECT LIBSYSTEMD AND SAVE A COPY TO KEEP APT HAPPY
-LIBSYSTEMD=$(/usr/bin/dpkg -L libsystemd0 | /usr/bin/grep ".so.0.")
-/usr/bin/cp "$LIBSYSTEMD" "$LIBSYSTEMD".bak
+LIBSYSTEMD=$(dpkg -L libsystemd0 | grep ".so.0.")
+cp "$LIBSYSTEMD" "$LIBSYSTEMD".bak
 # BEGIN TO REMOVE SYSTEMD
-/usr/bin/dpkg --purge --force-all systemd-sysv
+dpkg --purge --force-all systemd-sysv
 # Don't remove it here we need it to reboot the box
-#/usr/bin/dpkg --purge --force-all systemd
-/usr/bin/dpkg --purge --force-all libsystemd0
-/usr/bin/cp "$LIBSYSTEMD".bak "$LIBSYSTEMD"
+#dpkg --purge --force-all systemd
+dpkg --purge --force-all libsystemd0
+cp "$LIBSYSTEMD".bak "$LIBSYSTEMD"
 
 # FORCE INSTALL BEOWULF PACKAGES TO BE SURE 
-/usr/bin/dpkg -i --force-all ./libeudev1*.deb
-/usr/bin/dpkg -i --force-all ./util-linux*.deb
-/usr/bin/dpkg -i --force-all ./libelogind0*.deb
-/usr/bin/dpkg -i --force-all ./elogind*.deb
-/usr/bin/dpkg -i --force-all ./libpam-elogind*.deb
-/usr/bin/dpkg -i --force-all ./eudev*.deb
-/usr/bin/dpkg -i --force-all ./insserv*.deb
-/usr/bin/dpkg -i --force-all ./startpar*.deb
-/usr/bin/dpkg -i --force-all ./sysv-rc*.deb
-/usr/bin/dpkg -i --force-all ./initscripts*.deb
-/usr/bin/dpkg -i --force-all ./sysvinit-core*.deb
-/usr/bin/dpkg -i --force-all ./init*.deb
+dpkg -i --force-all ./libeudev1*.deb
+dpkg -i --force-all ./util-linux*.deb
+dpkg -i --force-all ./libelogind0*.deb
+dpkg -i --force-all ./elogind*.deb
+dpkg -i --force-all ./libpam-elogind*.deb
+dpkg -i --force-all ./eudev*.deb
+dpkg -i --force-all ./insserv*.deb
+dpkg -i --force-all ./startpar*.deb
+dpkg -i --force-all ./sysv-rc*.deb
+dpkg -i --force-all ./initscripts*.deb
+dpkg -i --force-all ./sysvinit-core*.deb
+dpkg -i --force-all ./init*.deb
 if test $INSTALL_DBUS -eq 1 ; then
-	/usr/bin/dpkg -i --force-all ./dbus_*.deb
-	/usr/bin/dpkg -i --force-all ./dbus-x11*.deb
-	/usr/bin/dpkg -i --force-all ./libdbus*.deb
+	dpkg -i --force-all ./dbus_*.deb
+	dpkg -i --force-all ./dbus-x11*.deb
+	dpkg -i --force-all ./libdbus*.deb
 fi
 
 # CLEANUP
-/bin/rm -f util-linux*.deb
-/bin/rm -f libelogind0*.deb
-/bin/rm -f libpam-elogind*.deb
-/bin/rm -f elogind*.deb
-/bin/rm -f init*.deb
-/bin/rm -f initscripts*.deb
-/bin/rm -f sysv-rc*.deb
-/bin/rm -f sysvinit-core*.deb
-/bin/rm -f insserv*.deb
-/bin/rm -f startpar*.deb
-/bin/rm -f eudev*.deb
-/bin/rm -f libeudev1*.deb
+rm -f util-linux*.deb
+rm -f libelogind0*.deb
+rm -f libpam-elogind*.deb
+rm -f elogind*.deb
+rm -f init*.deb
+rm -f initscripts*.deb
+rm -f sysv-rc*.deb
+rm -f sysvinit-core*.deb
+rm -f insserv*.deb
+rm -f startpar*.deb
+rm -f eudev*.deb
+rm -f libeudev1*.deb
 if test $INSTALL_DBUS -eq 1 ; then
-	/bin/rm -f dbus_*.deb
-	/bin/rm -f dbus-x11*.deb
-	/bin/rm -f libdbus*.deb
+	rm -f dbus_*.deb
+	rm -f dbus-x11*.deb
+	rm -f libdbus*.deb
 fi
 
 # CHECK FOR INITTAB AND INSTALL IF MISSING
 if test -f /etc/inittab ; then
 	echo "Checking for existence of /etc/inittab: found"
 else
-	/usr/bin/cp /usr/share/sysvinit/inittab /etc/inittab
+	cp /usr/share/sysvinit/inittab /etc/inittab
 fi
 
 # INSTRUCTIONS FOR STAGE 2
 echo "********************************************************************************"
 if test $KDE -eq 1 -o $GNOME -eq 1 ; then
-	echo "*  You will be rebooted to console.                                             *"
+	echo "*  You will be rebooted to console.                                            *"
 fi
 echo "*  After reboot remove references to debian buster from /etc/apt/sources.list  *"
 echo "*  and run in a root terminal: export PATH=\$PATH:/usr/sbin:/sbin               *"
@@ -343,7 +443,7 @@ if test $LXQT -eq 1 -o $LXDE -eq 1 ; then
 	read -r ANS
 	if test "x$ANS" = "xy" -o "x$ANS" = "xY"; then
 		cp /etc/network/interfaces /etc/network/interfaces.bak
-		/usr/bin/nano /etc/network/interfaces
+		nano /etc/network/interfaces
 	fi
 fi
 
@@ -352,8 +452,8 @@ echo "Hit Enter to reboot"
 read -r DUMMY
 
 # CLEANUP
-/bin/rm -f /etc/apt/preferences.d/beowulf
-/bin/rm -f "$LIBSYSTEMD"
+rm -f /etc/apt/preferences.d/beowulf
+rm -f "$LIBSYSTEMD"
 
 # SYSTEMD IS STILL RUNNING SO USE IT FOR A CLEANER REBOOT
-/usr/bin/systemctl reboot
+systemctl reboot
