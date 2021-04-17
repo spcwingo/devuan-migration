@@ -176,7 +176,8 @@ if test "x$ANS" = "xy" -o "x$ANS" = "xY"; then
 fi
 
 # ADD BEOWULF REPOS
-{ echo "deb http://deb.devuan.org/merged beowulf main$_CONTRIB$_NONFREE"; \
+{ echo ""; \
+  echo "deb http://deb.devuan.org/merged beowulf main$_CONTRIB$_NONFREE"; \
   echo "deb http://deb.devuan.org/merged beowulf-updates main$_CONTRIB$_NONFREE"; \
   echo "deb http://deb.devuan.org/merged beowulf-security main$_CONTRIB$_NONFREE"; } >> /etc/apt/sources.list
 
