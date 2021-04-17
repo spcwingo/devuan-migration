@@ -1,16 +1,17 @@
 #!/bin/sh
 #############################################################
-# Buster to Beowulf migrator v.1.6 for desktops             #
+# Buster to Beowulf migrator v.1.7 for desktops             #
 #                                                           #
 # farmatito (c) 2021 <farmatito@tiscali.it> GPLv2           #
 # Script to migrate a standard debian buster 10.9 desktop   #
-# to devuan beowulf 3.x.                                    #
+# to devuan beowulf 3.x                                     #
 # Supported DE's:                                           #
 # 1) GNOME                                                  #
 # 2) LXDE                                                   #
 # 3) LXQT                                                   #
 # 4) XFCE                                                   #
 # 5) KDE                                                    #
+# 6) MATE                                                   #
 #############################################################
 
 FOUND_DE=0
@@ -19,18 +20,20 @@ LXDE=0
 LXQT=0
 XFCE=0
 KDE=0
+MATE=0
 INSTALL_SLIM=0
 INSTALL_DBUS=0
+_CONTRIB=""
+_NONFREE=""
+
 # CURRENT DEVUAN KEYRING PACKAGE
 DEVUAN_KEYRING="devuan-keyring_2017.10.03_all.deb"
 
 # DISCLAIMER #
-echo "WARNING USE AT YOUR OWN RISK."
-echo "THIS SCRIPT CAN BREAK YOUR SYSTEM"
-echo "BACKUP YOUR DATA FIRST."
-echo "Are you sure? [y|N]"
+echo "Warning use at your own risk. BACKUP YOUR DATA FIRST!!!"
+echo "Are you sure? [y|n]"
 read -r ANS
-if test "x$ANS" != "xy" ; then
+if test "x$ANS" != "xy" -a "x$ANS" != "xY"; then
 	exit 0
 fi
 
@@ -79,7 +82,14 @@ else
 					KDE=1
 					FOUND_DE=1
 					INSTALL_DBUS=1
-					#INSTALL_SLIM=1
+				else
+					/usr/bin/dpkg -L task-mate-desktop > /dev/null 2>&1
+					if test $? -eq 0 ; then
+						echo "Detected MATE DE"
+						MATE=1
+						FOUND_DE=1
+						INSTALL_DBUS=1
+					fi
 				fi
 			fi
 		fi
@@ -87,18 +97,33 @@ else
 fi
 if test $FOUND_DE -eq 0 ; then
 	echo "No supported Desktop Environment detected!"
-	echo "Is this a server?"
-	echo "Are you sure you want to continue? [y|N]"
+	#echo "Is this a server?"
+	echo "Are you sure you want to continue? [y|n]"
 	read -r ANS
-	if test "x$ANS" != "xy" ; then
+	if test "x$ANS" != "xy" -a "x$ANS" != "xY"; then
 		exit 0
 	fi
 fi
 
+# RESTORE OLD SU BEHAVIOUR - no keep as before
+#echo "ALWAYS_SET_PATH yes" > /etc/default/su
+
+echo "Do you want contrib repos to be added to your apt sources? [y|n]"
+read -r ANS
+if test "x$ANS" = "xy" -o "x$ANS" = "xY"; then
+	_CONTRIB=" contrib"
+fi
+
+echo "Do you want non-free repos to be added to your apt sources? [y|n]"
+read -r ANS
+if test "x$ANS" = "xy" -o "x$ANS" = "xY"; then
+	_NONFREE=" non-free"
+fi
+
 # ADD BEOWULF REPOS
-{ echo "deb http://deb.devuan.org/merged beowulf main"; \
-  echo "deb http://deb.devuan.org/merged beowulf-updates main"; \
-  echo "deb http://deb.devuan.org/merged beowulf-security main"; } >> /etc/apt/sources.list
+{ echo "deb http://deb.devuan.org/merged beowulf main$_CONTRIB$_NONFREE"; \
+  echo "deb http://deb.devuan.org/merged beowulf-updates main$_CONTRIB$_NONFREE"; \
+  echo "deb http://deb.devuan.org/merged beowulf-security main$_CONTRIB$_NONFREE"; } >> /etc/apt/sources.list
 
 # PIN PREFERENCE FOR BEOWULF PACKGES
 { echo "Package: *"; \
@@ -107,15 +132,18 @@ fi
 
 # INSTALL WGET IF NEEDED
 if test -x /usr/bin/wget ; then
-	echo "wget is already installed"
+	echo "wget is already installed...good"
 else
 	/usr/bin/apt install wget
 fi
 
-# DOWNLOAD DEVUAN KEYRING
+# DOWNLOAD DEVUAN KEYRING AND IMPLICIT TEST FOR NETWORK
 /usr/bin/wget http://deb.devuan.org/devuan/pool/main/d/devuan-keyring/"$DEVUAN_KEYRING"
 if test $? -ne 0 ; then
 	echo "Could not download Devuan Keyring: $DEVUAN_KEYRING"
+	# DO CLEANUP HERE?
+	# rm /etc/apt/preferences.d/beowulf
+	# HOW TO REMOVE BUSTER REPOS FORM /etc/apt/sources.list?
 	echo "Exiting..."
 	exit 1
 fi
@@ -152,8 +180,6 @@ fi
 if test $XFCE -eq 1 ; then
 	# Don't install recommends for task-xfce-desktop as it sucks in wicd but
 	# migrating user is used to network-manager and this will spoil his experience.
-	# This will also result in wicd being installed together with NetworkManager
-	# at first boot which spells trouble.
 	/usr/bin/apt install task-xfce-desktop --no-install-recommends -y
 	/usr/bin/apt install debian-pulseaudio-config-override -y
 	# Set network-manager to manually installed or it will be autoremoved later.
@@ -173,7 +199,19 @@ if test $KDE -eq 1 ; then
 	#/usr/bin/apt install plasm-nm -y
 fi
 
+if test $MATE -eq 1 ; then
+	# Don't install recommends for task-mate-desktop as it sucks in wicd but
+	# migrating user is used to network-manager and this will spoil his experience.
+	/usr/bin/apt install task-mate-desktop --no-install-recommends -y
+	/usr/bin/apt install debian-pulseaudio-config-override -y
+	# Set network-manager to manually installed or it will be autoremoved later.
+	/usr/bin/apt install network-manager -y
+	/usr/bin/apt install network-manager-gnome -y
+fi
+
+
 # DOWNLOAD PACKAGES FOR LATER USE
+# TODO CHECK AND RETRY IF DOWNLOAD FAILED?
 /usr/bin/apt-get download util-linux
 /usr/bin/apt-get download libelogind0
 /usr/bin/apt-get download libpam-elogind
@@ -303,7 +341,7 @@ if test $LXQT -eq 1 -o $LXDE -eq 1 ; then
 
 	echo "Do you want to edit /etc/network/interfaces now? [y|n]"
 	read -r ANS
-	if test "x$ANS" = "xy" ; then
+	if test "x$ANS" = "xy" -o "x$ANS" = "xY"; then
 		cp /etc/network/interfaces /etc/network/interfaces.bak
 		/usr/bin/nano /etc/network/interfaces
 	fi
