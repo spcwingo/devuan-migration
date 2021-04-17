@@ -1,6 +1,6 @@
 #!/bin/sh
 #############################################################
-# Buster to Beowulf migrator v.1.5 for desktops             #
+# Buster to Beowulf migrator v.1.6 for desktops             #
 #                                                           #
 # farmatito (c) 2021 <farmatito@tiscali.it> GPLv2           #
 # Script to migrate a standard debian buster 10.9 desktop   #
@@ -10,6 +10,7 @@
 # 2) LXDE                                                   #
 # 3) LXQT                                                   #
 # 4) XFCE                                                   #
+# 5) KDE                                                    #
 #############################################################
 
 FOUND_DE=0
@@ -17,6 +18,7 @@ GNOME=0
 LXDE=0
 LXQT=0
 XFCE=0
+KDE=0
 INSTALL_SLIM=0
 INSTALL_DBUS=0
 # CURRENT DEVUAN KEYRING PACKAGE
@@ -38,6 +40,7 @@ if test $ID -ne 0 ; then
 	echo "You need root permissions to run this script. Exiting..."
 	exit 1
 fi
+
 # SET PATH
 export PATH=$PATH:/usr/bin:/bin:/usr/sbin:/sbin
 
@@ -69,6 +72,15 @@ else
 				XFCE=1
 				FOUND_DE=1
 				INSTALL_DBUS=1
+			else
+				/usr/bin/dpkg -L task-kde-desktop > /dev/null 2>&1
+				if test $? -eq 0 ; then
+					echo "Detected KDE DE"
+					KDE=1
+					FOUND_DE=1
+					INSTALL_DBUS=1
+					#INSTALL_SLIM=1
+				fi
 			fi
 		fi
 	fi
@@ -147,6 +159,18 @@ if test $XFCE -eq 1 ; then
 	# Set network-manager to manually installed or it will be autoremoved later.
 	/usr/bin/apt install network-manager -y
 	/usr/bin/apt install network-manager-gnome -y
+fi
+
+if test $KDE -eq 1 ; then
+	echo "* Select slim as Display manager when prompted!                               *"
+	echo "* Hit Enter to continue                                                       *"
+	read -r DUMMY
+	/usr/bin/apt install task-kde-desktop slim --no-install-recommends -y
+	/usr/bin/apt install debian-pulseaudio-config-override -y
+	/usr/bin/systemctl disable sddm
+	/usr/bin/systemctl disable slim
+	#/usr/bin/apt install network-manager -y
+	#/usr/bin/apt install plasm-nm -y
 fi
 
 # DOWNLOAD PACKAGES FOR LATER USE
@@ -239,8 +263,11 @@ fi
 
 # INSTRUCTIONS FOR STAGE 2
 echo "********************************************************************************"
+if test $KDE -eq 1 -o $GNOME -eq 1 ; then
+	echo "*  You will be rebooted to console.                                             *"
+fi
 echo "*  After reboot remove references to debian buster from /etc/apt/sources.list  *"
-echo "*  and run in a root terminal: export PATH=\$PATH:/usr/sbin:/sbin              *"
+echo "*  and run in a root terminal: export PATH=\$PATH:/usr/sbin:/sbin               *"
 echo "*  and run: dpkg --purge --force-all systemd                                   *"
 if test $LXQT -eq 1 -o $LXDE -eq 1 ; then
 	echo "*  reconfigure your /etc/network/interfaces file to use old-fashion network    *"
@@ -262,6 +289,9 @@ echo "*  and run: apt dist-upgrade                                              
 echo "*  and run: apt autoremove                                                     *"
 if test $INSTALL_SLIM -eq 1 ; then
 	echo "*  and run: apt install slim  (and select slim as display manager)             *"
+fi
+if test $KDE -eq 1 ; then
+	echo "*  and run: update-rc.d slim enable                                            *"
 fi
 echo "*  and run: reboot                                                             *"
 echo "********************************************************************************"
