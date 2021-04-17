@@ -1,12 +1,22 @@
-#!/bin/sh 
+#!/bin/sh
 #############################################################
-# Buster with Gnome DE to Beowulf migrator v.1.2            #
+# Buster to Beowulf migrator v.1.4 for desktops             #
 #                                                           #
 # farmatito (c) 2021 <farmatito@tiscali.it> GPLv2           #
-# Script to migrate a standard debian buster 10.9 setup     #
-# with gnome desktop to devuan beowulf 3.x.                 #
+# Script to migrate a standard debian buster 10.9 desktop   #
+# to devuan beowulf 3.x.                                    #
+# Supported DE's:                                           #
+# 1) GNOME                                                  #
+# 2) LXDE                                                   #
+# 3) LXQT                                                   #
 #############################################################
 
+FOUND_DE=0
+GNOME=0
+LXDE=0
+LXQT=0
+INSTALL_SLIM=0
+INSTALL_DBUS=0
 # CURRENT DEVUAN KEYRING PACKAGE
 DEVUAN_KEYRING="devuan-keyring_2017.10.03_all.deb"
 
@@ -21,7 +31,41 @@ if test "x$ANS" != "xy" ; then
 fi
 
 # SET PATH
-export PATH=$PATH:/bin:/sbin:/usr/bin:/usr/sbin
+export PATH=$PATH:/usr/bin:/bin:/usr/sbin:/sbin
+
+# INSTALL BEOWULF PACKAGES TO INIT MIGRATION
+/usr/bin/dpkg -L task-gnome-desktop > /dev/null 2>&1
+if test $? -eq 0 ; then
+	echo "Detected GNOME DE"
+	GNOME=1
+	FOUND_DE=1
+	INSTALL_SLIM=1
+else
+	/usr/bin/dpkg -L task-lxde-desktop > /dev/null 2>&1
+	if test $? -eq 0 ; then
+		echo "Detected LXDE DE"
+		LXDE=1
+		FOUND_DE=1
+		INSTALL_DBUS=1
+	else
+		/usr/bin/dpkg -L task-lxqt-desktop > /dev/null 2>&1
+		if test $? -eq 0 ; then
+			echo "Detected LXQT DE"
+			LXQT=1
+			FOUND_DE=1
+			INSTALL_DBUS=1
+		fi
+	fi
+fi
+if test $FOUND_DE -eq 0 ; then
+	echo "No supported Desktop Environment detected!"
+	echo "Is this a server?"
+	echo "Are you sure you want to continue? [y|N]"
+	read -r ANS
+	if test "x$ANS" != "xy" ; then
+		exit 0
+	fi
+fi
 
 # ADD BEOWULF REPOS
 { echo "deb http://deb.devuan.org/merged beowulf main"; \
@@ -35,11 +79,18 @@ export PATH=$PATH:/bin:/sbin:/usr/bin:/usr/sbin
 
 # INSTALL WGET IF NEEDED
 if test -x /usr/bin/wget ; then
+	echo "wget is already installed"
+else
 	/usr/bin/apt install wget
 fi
 
 # DOWNLOAD DEVUAN KEYRING
 /usr/bin/wget http://deb.devuan.org/devuan/pool/main/d/devuan-keyring/"$DEVUAN_KEYRING"
+if test $? -ne 0 ; then
+	echo "Could not download Devuan Keyring: $DEVUAN_KEYRING"
+	echo "Exiting..."
+	exit 1
+fi
 
 # INSTALL DEVUAN KEYRING
 /usr/bin/dpkg -i "$DEVUAN_KEYRING"
@@ -48,10 +99,21 @@ fi
 /usr/bin/apt update
 
 # INSTALL BEOWULF PACKAGES TO INIT MIGRATION
-/usr/bin/apt install task-gnome-desktop debian-pulseaudio-config-override -y
+if test $GNOME -eq 1 ; then
+	/usr/bin/apt install task-gnome-desktop debian-pulseaudio-config-override -y
+	# DISABLE GDM3 TO AVOID BLACK SCREEN AT REBOOT
+	/usr/bin/systemctl disable gdm3
+fi
+if test $LXDE -eq 1 ; then
+	/usr/bin/apt install task-lxde-desktop debian-pulseaudio-config-override -y
+fi
+if test $LXQT -eq 1 ; then
+	echo "* Select Lightdm as Display manager when prompted!                            *"
+	echo "* Hit Enter to continue                                                       *"
+	read -r DUMMY
+	/usr/bin/apt install task-lxqt-desktop debian-pulseaudio-config-override -y
+fi
 
-# DISABLE GDM3 TO AVOID BLACK SCREEN AT REBOOT
-/usr/bin/systemctl disable gdm3
 # DOWNLOAD PACKAGES FOR LATER USE
 /usr/bin/apt-get download util-linux
 /usr/bin/apt-get download libelogind0
@@ -66,6 +128,11 @@ fi
 /usr/bin/apt-get download util-linux
 /usr/bin/apt-get download eudev
 /usr/bin/apt-get download libeudev1
+if test $INSTALL_DBUS -eq 1 ; then
+	/usr/bin/apt-get download dbus
+	/usr/bin/apt-get download dbus-x11
+	/usr/bin/apt-get download libdbus-1-3
+fi
 # REMOVE SOME SYSTEMD RELATED PACKAGES THAT GET IN THE WAY
 /usr/bin/dpkg --purge --force-all dbus-user-session
 /usr/bin/dpkg --purge --force-all iio-sensor-proxy
@@ -73,13 +140,17 @@ fi
 /usr/bin/dpkg --purge --force-all libpam-systemd
 /usr/bin/dpkg --purge --force-all plymouth-label
 /usr/bin/dpkg --purge --force-all plymouth
+/usr/bin/dpkg --purge --force-all libplymouth4
+# Don't remove breaks desktop-base
+#/usr/bin/dpkg --purge --force-all fonts-quicksand
 /usr/bin/dpkg --purge --force-all udev
 /usr/bin/dpkg --purge --force-all libudev1
 # DETECT LIBSYSTEMD AND SAVE A COPY TO KEEP APT HAPPY
 LIBSYSTEMD=$(/usr/bin/dpkg -L libsystemd0 | /usr/bin/grep ".so.0.")
 /usr/bin/cp "$LIBSYSTEMD" "$LIBSYSTEMD".bak
-# START OF REMOVING SYSTEMD
+# BEGIN TO REMOVE SYSTEMD
 /usr/bin/dpkg --purge --force-all systemd-sysv
+# Don't remove it here we need it to reboot the box
 #/usr/bin/dpkg --purge --force-all systemd
 /usr/bin/dpkg --purge --force-all libsystemd0
 /usr/bin/cp "$LIBSYSTEMD".bak "$LIBSYSTEMD"
@@ -97,7 +168,11 @@ LIBSYSTEMD=$(/usr/bin/dpkg -L libsystemd0 | /usr/bin/grep ".so.0.")
 /usr/bin/dpkg -i --force-all ./initscripts*.deb
 /usr/bin/dpkg -i --force-all ./sysvinit-core*.deb
 /usr/bin/dpkg -i --force-all ./init*.deb
-
+if test $INSTALL_DBUS -eq 1 ; then
+	/usr/bin/dpkg -i --force-all ./dbus_*.deb
+	/usr/bin/dpkg -i --force-all ./dbus-x11*.deb
+	/usr/bin/dpkg -i --force-all ./libdbus*.deb
+fi
 # CLEANUP
 /bin/rm -f util-linux*.deb
 /bin/rm -f libelogind0*.deb
@@ -111,51 +186,11 @@ LIBSYSTEMD=$(/usr/bin/dpkg -L libsystemd0 | /usr/bin/grep ".so.0.")
 /bin/rm -f startpar*.deb
 /bin/rm -f eudev*.deb
 /bin/rm -f libeudev1*.deb
-
-# DELETE FILES OF SYSTEMD PACKAGE BUT KEEP THOSE WITH SAME NAME
-# INSTALLED BY ELOGIND PACKAGE. THIS IS RATHER UGLY.
-for FILE in $(/usr/bin/dpkg -L systemd) 
-do
-	if test -f "$FILE" ; then
-		if test "$FILE" = "/bin/loginctl" ; then
-			continue
-		fi
-		if test "$FILE" = "/lib/udev/rules.d/70-uaccess.rules" ; then
-			continue
-		fi
-		if test "$FILE" = "/lib/udev/rules.d/71-seat.rules" ; then
-			continue
-		fi
-		if test "$FILE" = "/lib/udev/rules.d/73-seat-late.rules" ; then
-			continue
-		fi
-		if test "$FILE" = "/usr/bin/busctl" ; then
-			continue
-		fi
-		if test "$FILE" = "/usr/share/bash-completion/completions/loginctl" ; then
-			continue
-		fi
-		if test "$FILE" = "/usr/share/dbus-1/system-services/org.freedesktop.login1.service" ; then
-			continue
-		fi
-		if test "$FILE" = "/usr/share/dbus-1/system.d/org.freedesktop.login1.conf" ; then
-			continue
-		fi
-		if test "$FILE" = "/usr/share/man/man1/busctl.1.gz" ; then
-			continue
-		fi
-		if test "$FILE" = "/usr/share/man/man1/loginctl.1.gz" ; then
-			continue
-		fi
-		if test "$FILE" = "/usr/share/man/man5/logind.conf.5.gz" ; then
-			continue
-		fi
-		if test "$FILE" = "'/usr/share/polkit-1/actions/org.freedesktop.login1.policy" ; then
-			continue
-		fi
-		/bin/rm "$FILE"
-	fi
-done
+if test $INSTALL_DBUS -eq 1 ; then
+	/bin/rm -f dbus_*.deb
+	/bin/rm -f dbus-x11*.deb
+	/bin/rm -f libdbus*.deb
+fi
 
 # CHECK FOR INITTAB AND INSTALL IF MISSING
 if test -f /etc/inittab ; then
@@ -164,18 +199,47 @@ else
 	/usr/bin/cp /usr/share/sysvinit/inittab /etc/inittab
 fi
 
-# INSTRUCTIONS 
+# INSTRUCTIONS FOR STAGE 2
 echo "********************************************************************************"
 echo "*  After reboot remove references to debian buster from /etc/apt/sources.list  *"
-echo "*  and run: apt purge -y systemd                                               *"
+echo "*  and run in a root terminal: export PATH=\$PATH:/usr/sbin:/sbin              *"
+echo "*  and run: dpkg --purge --force-all systemd                                   *"
+if test $LXQT -eq 1 -o $LXDE -eq 1 ; then
+	echo "*  reconfigure your /etc/network/interfaces file to use old-fashion network    *"
+	echo "*  names e.g. eth0 or wlan0 (or add net.ifnames=1 to grub command line),       *"
+	echo "*  you will be prompted to do it now if you like                               *"
+fi
+if test $LXDE -eq 1 ; then
+	echo "*  also check and reconfigure your wicd preferences                            *"
+fi
+if test $LXQT -eq 1 ; then
+	echo "*  also check and reconfigure your connman-ui preferences                      *"
+fi
 echo "*  and run: apt install --reinstall elogind                                    *"
 echo "*  and run: apt update                                                         *"
 echo "*  and run: apt upgrade                                                        *"
 echo "*  and run: apt dist-upgrade                                                   *"
+# Don't run apt autoremove --purge or we risk deleting some conf files from packages
+# we erroneously removed 
 echo "*  and run: apt autoremove                                                     *"
-echo "*  and run: apt install slim  (and select slim as display manager)             *"
+if test $INSTALL_SLIM -eq 1 ; then
+	echo "*  and run: apt install slim  (and select slim as display manager)             *"
+fi
 echo "*  and run: reboot                                                             *"
 echo "********************************************************************************"
+
+# WAIT FOR USER TO READ
+echo "Hit Enter to continue"
+read -r DUMMY
+
+if test $LXQT -eq 1 -o $LXDE -eq 1 ; then
+	echo "Do you want to edit /etc/network/interfaces now? [y|n]"
+	read -r ANS
+	if test "x$ANS" = "xy" ; then
+		cp /etc/network/interfaces /etc/network/interfaces.bak
+		/usr/bin/nano /etc/network/interfaces
+	fi
+fi
 
 # CLEANUP
 /bin/rm -f /etc/apt/preferences.d/beowulf
@@ -183,15 +247,7 @@ echo "**************************************************************************
 
 # DONE
 echo "Hit Enter to reboot"
-read DUMMY
+read -r DUMMY
 
-# BOOM. THIS IS SUPER UGLY.
-echo 1 > /proc/sys/kernel/sysrq
-#echo r > /proc/sysrq-trigger
-#echo e > /proc/sysrq-trigger
-#echo i > /proc/sysrq-trigger
-/usr/bin/killall -SIGTERM
-/usr/bin/killall -SIGKILL
-echo s > /proc/sysrq-trigger
-echo u > /proc/sysrq-trigger
-echo b > /proc/sysrq-trigger
+# SYSTEMD IS STILL RUNNING SO USE IT FOR A CLEANER REBOOT
+/usr/bin/systemctl reboot
