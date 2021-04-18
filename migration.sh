@@ -30,6 +30,7 @@ _CONTRIB=""
 _NONFREE=""
 
 # PROGRAMS NEEDED
+# TODO test if all needed programs are there (Paranoia)
 
 # CURRENT DEVUAN KEYRING PACKAGE
 DEVUAN_KEYRING="devuan-keyring_2017.10.03_all.deb"
@@ -175,13 +176,17 @@ if test "x$ANS" = "xy" -o "x$ANS" = "xY"; then
 	_NONFREE=" non-free"
 fi
 
-# ADD BEOWULF REPOS
+# ADD BEOWULF REPOS 
+# TODO use mktemp /etc/apt/sources.list.d/XXXXXXXXX here and
+# only add to sources.list if migration is successful?
+# Cleanup in case of failure would be easier this way.
 { echo ""; \
   echo "deb http://deb.devuan.org/merged beowulf main$_CONTRIB$_NONFREE"; \
   echo "deb http://deb.devuan.org/merged beowulf-updates main$_CONTRIB$_NONFREE"; \
   echo "deb http://deb.devuan.org/merged beowulf-security main$_CONTRIB$_NONFREE"; } >> /etc/apt/sources.list
 
 # PIN PREFERENCE FOR BEOWULF PACKGES
+# TODO use mktemp /etc/apt/preferences.d/XXXXXXXXX ?
 { echo "Package: *"; \
   echo "Pin: origin \"deb.devuan.org\""; \
   echo "Pin-Priority: 900"; } > /etc/apt/preferences.d/beowulf
@@ -401,6 +406,7 @@ else
 fi
 
 # INSTRUCTIONS FOR STAGE 2
+# TODO Create this instructions as script for the user  to run at reboot?
 echo "********************************************************************************"
 if test $KDE -eq 1 -o $GNOME -eq 1 ; then
 	echo "*  You will be rebooted to console.                                            *"
