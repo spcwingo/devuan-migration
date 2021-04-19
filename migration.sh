@@ -65,6 +65,9 @@ if test "x$ANS" != "xy" -a "x$ANS" != "xY"; then
 	exit 0
 fi
 
+# TODO ntpdate is deprecated so we need to switch to
+# ntpsec-ntpdate or sntp -S pool.ntp.org
+# this is less ideal as they have more dependencies.
 # INSTALL NTPDATE IF NEEDED
 NTPDATE=$(which ntpdate-debian)
 if test -x "$NTPDATE" ; then
