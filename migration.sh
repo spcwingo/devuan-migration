@@ -409,40 +409,42 @@ else
 fi
 
 # INSTRUCTIONS FOR STAGE 2
-# TODO Create this instructions as script for the user  to run at reboot?
-echo "********************************************************************************"
+INFOTMP=$(mktemp Info-XXXXXXXX.txt)
+{ echo "" ; \
+echo "********************************************************************************"; \
 if test $KDE -eq 1 -o $GNOME -eq 1 ; then
-	echo "*  You will be rebooted to console.                                            *"
+	echo "*  You will be rebooted to console.                                            *"; \
 fi
-echo "*  After reboot remove references to debian buster from /etc/apt/sources.list  *"
-echo "*  and run in a root terminal: export PATH=\$PATH:/usr/sbin:/sbin               *"
-echo "*  and run: dpkg --purge --force-all systemd                                   *"
+echo "*  After reboot remove references to debian buster from /etc/apt/sources.list  *" ; \
+echo "*  and run in a root terminal: export PATH=\$PATH:/usr/sbin:/sbin               *" ; \
+echo "*  and run: dpkg --purge --force-all systemd                                   *" ; \
 if test $LXQT -eq 1 -o $LXDE -eq 1 ; then
-	echo "*  reconfigure your /etc/network/interfaces file to use old-fashion network    *"
-	echo "*  names e.g. eth0 or wlan0 (or add net.ifnames=1 to grub command line),       *"
-	echo "*  you will be prompted to do it now if you like                               *"
+	echo "*  reconfigure your /etc/network/interfaces file to use old-fashion network    *" ; \
+	echo "*  names e.g. eth0 or wlan0 (or add net.ifnames=1 to grub command line),       *" ; \
+	echo "*  you will be prompted to do it now if you like                               *" ; \
 fi
 if test $LXDE -eq 1 ; then
-	echo "*  also check and reconfigure your wicd preferences                            *"
+	echo "*  also check and reconfigure your wicd preferences                            *" ; \
 fi
 if test $LXQT -eq 1 ; then
-	echo "*  also check and reconfigure your connman-ui preferences                      *"
+	echo "*  also check and reconfigure your connman-ui preferences                      *" ; \
 fi
-echo "*  and run: apt install --reinstall elogind                                    *"
-echo "*  and run: apt update                                                         *"
-echo "*  and run: apt upgrade                                                        *"
-echo "*  and run: apt dist-upgrade                                                   *"
+echo "*  and run: apt install --reinstall elogind                                    *" ; \
+echo "*  and run: apt update                                                         *" ; \
+echo "*  and run: apt upgrade                                                        *" ; \
+echo "*  and run: apt dist-upgrade                                                   *" ; \
 # Don't run apt autoremove --purge or we risk deleting some conf files from packages
 # we erroneously removed 
-echo "*  and run: apt autoremove                                                     *"
+echo "*  and run: apt autoremove                                                     *" ; \
 if test $INSTALL_SLIM -eq 1 ; then
-	echo "*  and run: apt install slim  (and select slim as display manager)             *"
+	echo "*  and run: apt install slim  (and select slim as display manager)             *" ; \
 fi
 if test $KDE -eq 1 ; then
-	echo "*  and run: update-rc.d slim enable                                            *"
+	echo "*  and run: update-rc.d slim enable                                            *" ; \
 fi
-echo "*  and run: reboot                                                             *"
-echo "********************************************************************************"
+echo "*  and run: reboot                                                             *" ; \
+echo "********************************************************************************" ; } | tee "$PWD/$INFOTMP"
+echo "You can find these instructions in the file: $PWD/$INFOTMP"
 
 if test $LXQT -eq 1 -o $LXDE -eq 1 ; then
 	# WAIT FOR USER TO READ
