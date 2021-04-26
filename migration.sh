@@ -410,8 +410,7 @@ fi
 
 # INSTRUCTIONS FOR STAGE 2
 INFOTMP=$(mktemp Info-XXXXXXXX.txt)
-{ echo "" ; \
-echo "********************************************************************************"; \
+{ echo "********************************************************************************"; \
 if test $KDE -eq 1 -o $GNOME -eq 1 ; then
 	echo "*  You will be rebooted to console.                                            *"; \
 fi
