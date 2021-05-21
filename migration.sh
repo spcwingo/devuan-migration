@@ -28,6 +28,16 @@ INSTALL_SLIM=0
 INSTALL_DBUS=0
 _CONTRIB=""
 _NONFREE=""
+. /etc/os-release
+
+# Prepare for next Debian release and detect version
+if test "x$VERSION_ID" = "x10" ; then
+	echo "Detected: Debian $VERSION"
+else
+	if test "x$VERSION_ID" = "x11" ; then
+		echo "Detected: Debian $VERSION"
+	fi
+fi
 
 # PROGRAMS NEEDED
 # TODO test if all needed programs are there (Paranoia)
