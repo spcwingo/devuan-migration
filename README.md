@@ -14,3 +14,5 @@ Supported DE's:
 5) KDE
 6) MATE
 7) CINNAMON
+
+Use at your own risk. BACKUP YOUR DATA FIRST!!!
