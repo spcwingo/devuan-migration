@@ -1,6 +1,12 @@
 # migration
 
-Script to migrate a standard Debian Buster (10.9) Desktop  to Devuan Beowulf (3.x). Supported DE's:
+Script to migrate a standard Debian install to Devuan.
+
+Supported OS versions:
+
+a) Debian buster to Devuan beowulf
+
+Supported DE's:
 1) GNOME
 2) LXDE
 3) LXQT
