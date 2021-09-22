@@ -6,6 +6,7 @@
 # Script to migrate a standard debian install to devuan     #
 # Supported OS versions:                                    #
 # a) Debian buster to Devuan beowulf                        #
+# b) Debian bullseye to Devuan chimaera                     #
 #                                                           #
 # Supported DE's:                                           #
 # 1) GNOME                                                  #
@@ -28,6 +29,8 @@ CINNAMON=0
 NETWORK=0
 INSTALL_SLIM=0
 INSTALL_DBUS=0
+INSTALL_NM=0
+INSTALL_NM_GNOME=0
 _CONTRIB=""
 _NONFREE=""
 . /etc/os-release
@@ -36,10 +39,18 @@ _NONFREE=""
 if test "x$VERSION_ID" = "x10" ; then
 	echo "Detected: Debian $VERSION"
 	DEVUAN_CODENAME="beowulf"
+	LIBPLYMOUTH="libplymouth4"
+	DEBIAN_PULSEAUDIO_CONFIG_OVERRIDE="debian-pulseaudio-config-override"
+	GNOME_SCREENSAVER=""
+	PAD=" "
 else
 	if test "x$VERSION_ID" = "x11" ; then
 		echo "Detected: Debian $VERSION"
 		DEVUAN_CODENAME="chimaera"
+		LIBPLYMOUTH="libplymouth5"
+		DEBIAN_PULSEAUDIO_CONFIG_OVERRIDE=""
+		GNOME_SCREENSAVER="gnome-screensaver"
+		PAD=""
 	fi
 fi
 
@@ -65,7 +76,7 @@ if test $NETWORK -ne 1 ; then
 	NETWORK=$(printf "GET /ncsi.txt HTTP/1.1\\r\\nHost: www.msftncsi.com\\r\\n\\r\\n" | nc -w1 www.msftncsi.com 80 | grep -c "Microsoft NCSI")
 	if test $NETWORK -ne 1 ; then
 		echo "Your network seems to be down. "
-		echo "Cannot connect to the Internet. Exiting..." 
+		echo "Cannot connect to the Internet. Exiting..."
 		exit 1
 	fi
 fi
@@ -79,15 +90,17 @@ if test "x$ANS" != "xy" -a "x$ANS" != "xY"; then
 	exit 0
 fi
 
-# TODO ntpdate is deprecated so we need to switch to
+# ntpdate is deprecated in debian but still exists in
+# bullseye repos so we use it here.
+# In the future we will  need to switch to
 # ntpsec-ntpdate or sntp -S pool.ntp.org
 # this is less ideal as they have more dependencies.
 # INSTALL NTPDATE IF NEEDED
 NTPDATE=$(which ntpdate-debian)
 if test -x "$NTPDATE" ; then
 	echo "ntpdate-debian is already installed...good"
-	# Wrong date and time is one of the causes of failure of apt update 
-	# and subsequent devuan deb packages download which breaks 
+	# Wrong date and time is one of the causes of failure of apt update
+	# and subsequent devuan deb packages download which breaks
 	# the migration process, so we ensure that date and time are set correctly
 else
 	apt install ntpdate
@@ -111,7 +124,7 @@ if test $? -ne 0 ; then
 	exit 1
 fi
 
-# INSTALL BEOWULF PACKAGES TO INIT MIGRATION
+# INSTALL DEVUAN PACKAGES TO INIT MIGRATION
 dpkg -L task-gnome-desktop > /dev/null 2>&1
 if test $? -eq 0 ; then
 	echo "Detected GNOME DE"
@@ -119,58 +132,62 @@ if test $? -eq 0 ; then
 	FOUND_DE=1
 	INSTALL_SLIM=1
 	INSTALL_DBUS=1
-else
-	dpkg -L task-lxde-desktop > /dev/null 2>&1
-	if test $? -eq 0 ; then
-		echo "Detected LXDE DE"
-		LXDE=1
-		FOUND_DE=1
-		INSTALL_DBUS=1
-	else
-		dpkg -L task-lxqt-desktop > /dev/null 2>&1
-		if test $? -eq 0 ; then
-			echo "Detected LXQT DE"
-			LXQT=1
-			FOUND_DE=1
-			INSTALL_DBUS=1
-		else
-			dpkg -L task-xfce-desktop > /dev/null 2>&1
-			if test $? -eq 0 ; then
-				echo "Detected XFCE DE"
-				XFCE=1
-				FOUND_DE=1
-				INSTALL_DBUS=1
-			else
-				dpkg -L task-kde-desktop > /dev/null 2>&1
-				if test $? -eq 0 ; then
-					echo "Detected KDE DE"
-					KDE=1
-					FOUND_DE=1
-					INSTALL_DBUS=1
-				else
-					dpkg -L task-mate-desktop > /dev/null 2>&1
-					if test $? -eq 0 ; then
-						echo "Detected MATE DE"
-						MATE=1
-						FOUND_DE=1
-						INSTALL_DBUS=1
-					else
-						dpkg -L task-cinnamon-desktop > /dev/null 2>&1
-						if test $? -eq 0 ; then
-							echo "Detected CINNAMON DE"
-							CINNAMON=1
-							FOUND_DE=1
-							INSTALL_DBUS=1
-						fi
-					fi
-				fi
-			fi
-		fi
-	fi
+	INSTALL_NM=1
 fi
+
+dpkg -L task-lxde-desktop > /dev/null 2>&1
+if test $? -eq 0 ; then
+	echo "Detected LXDE DE"
+	LXDE=1
+	FOUND_DE=1
+	INSTALL_DBUS=1
+fi
+
+dpkg -L task-lxqt-desktop > /dev/null 2>&1
+if test $? -eq 0 ; then
+	echo "Detected LXQT DE"
+	LXQT=1
+	FOUND_DE=1
+	INSTALL_DBUS=1
+fi
+
+dpkg -L task-xfce-desktop > /dev/null 2>&1
+if test $? -eq 0 ; then
+	echo "Detected XFCE DE"
+	XFCE=1
+	FOUND_DE=1
+	INSTALL_DBUS=1
+fi
+
+dpkg -L task-kde-desktop > /dev/null 2>&1
+if test $? -eq 0 ; then
+	echo "Detected KDE DE"
+	KDE=1
+	FOUND_DE=1
+	INSTALL_DBUS=1
+fi
+
+dpkg -L task-mate-desktop > /dev/null 2>&1
+if test $? -eq 0 ; then
+	echo "Detected MATE DE"
+	MATE=1
+	FOUND_DE=1
+	INSTALL_DBUS=1
+fi
+
+dpkg -L task-cinnamon-desktop > /dev/null 2>&1
+if test $? -eq 0 ; then
+	echo "Detected CINNAMON DE"
+	CINNAMON=1
+	FOUND_DE=1
+	INSTALL_DBUS=1
+fi
+
 if test $FOUND_DE -eq 0 ; then
 	echo "No supported Desktop Environment detected!"
 	#echo "Is this a server?"
+	echo "If you are logged in remotely with SSH be aware"
+	echo "that the network might not work on reboot!"
 	echo "Are you sure you want to continue? [y|n]"
 	read -r ANS
 	if test "x$ANS" != "xy" -a "x$ANS" != "xY"; then
@@ -193,10 +210,11 @@ if test "x$ANS" = "xy" -o "x$ANS" = "xY"; then
 	_NONFREE=" non-free"
 fi
 
-# ADD BEOWULF REPOS 
+# ADD DEVUAN REPOS
 # TODO use mktemp /etc/apt/sources.list.d/XXXXXXXXX here and
 # only add to sources.list if migration is successful?
 # Cleanup in case of failure would be easier this way.
+# TODO add also deb-src repos?
 { echo ""; \
   echo "deb http://deb.devuan.org/merged $DEVUAN_CODENAME main$_CONTRIB$_NONFREE"; \
   echo "deb http://deb.devuan.org/merged $DEVUAN_CODENAME-updates main$_CONTRIB$_NONFREE"; \
@@ -221,38 +239,50 @@ apt update
 
 # INSTALL BEOWULF PACKAGES TO INIT MIGRATION
 if test $GNOME -eq 1 ; then
-	apt install task-gnome-desktop debian-pulseaudio-config-override -y
+	apt install task-gnome-desktop -y
+	# gnome-screensaver is needed because in bullseye screen locking
+	# is builtin in gdm3
+	apt install "$DEBIAN_PULSEAUDIO_CONFIG_OVERRIDE" "$GNOME_SCREENSAVER" -y
+	# add autostart entry for gnome-screensaver if needed
+	if test -n "$GNOME_SCREENSAVER" ; then
+		{ echo "[Desktop Entry]"; \
+		  echo "Type=Application"; \
+		  echo "Encoding=UTF-8"; \
+		  echo "Name=Gnome screen saver"; \
+		  echo "TryExec=/usr/bin/gnome-screensaver"; \
+		  echo "Exec=/usr/bin/gnome-screensaver"; \
+		  echo "NoDisplay=true"; \
+		  echo "NotShowIn=XFCE;KDE;"; \
+		  echo "Comment=Allows screen locking in gnome"; } > /etc/xdg/autostart/gscreenlock.desktop
+	fi
 	# DISABLE GDM3 TO AVOID BLACK SCREEN AT REBOOT
 	systemctl disable gdm3
 fi
 
 if test $LXDE -eq 1 ; then
-	apt install task-lxde-desktop debian-pulseaudio-config-override -y
+	apt install task-lxde-desktop "$DEBIAN_PULSEAUDIO_CONFIG_OVERRIDE" -y
 fi
 
 if test $LXQT -eq 1 ; then
 	echo "* Select Lightdm as Display manager when prompted!                            *"
 	echo "* Hit Enter to continue                                                       *"
 	read -r DUMMY
-	apt install task-lxqt-desktop debian-pulseaudio-config-override -y
+	apt install task-lxqt-desktop "$DEBIAN_PULSEAUDIO_CONFIG_OVERRIDE" -y
 fi
 
 if test $XFCE -eq 1 ; then
 	# Don't install recommends for task-xfce-desktop as it sucks in wicd but
 	# migrating user is used to network-manager and this will spoil his experience.
 	apt install task-xfce-desktop --no-install-recommends -y
-	apt install debian-pulseaudio-config-override -y
 	# Set network-manager to manually installed or it will be autoremoved later.
-	apt install network-manager -y
-	apt install network-manager-gnome -y
+	apt install network-manager network-manager-gnome "$DEBIAN_PULSEAUDIO_CONFIG_OVERRIDE" -y
 fi
 
 if test $KDE -eq 1 ; then
 	echo "* Select slim as Display manager when prompted!                               *"
 	echo "* Hit Enter to continue                                                       *"
 	read -r DUMMY
-	apt install task-kde-desktop slim --no-install-recommends -y
-	apt install debian-pulseaudio-config-override -y
+	apt install task-kde-desktop slim --no-install-recommends "$DEBIAN_PULSEAUDIO_CONFIG_OVERRIDE" -y
 	systemctl disable sddm
 	systemctl disable slim
 	#apt install network-manager -y
@@ -263,14 +293,12 @@ if test $MATE -eq 1 ; then
 	# Don't install recommends for task-mate-desktop as it sucks in wicd but
 	# migrating user is used to network-manager and this will spoil his experience.
 	apt install task-mate-desktop --no-install-recommends -y
-	apt install debian-pulseaudio-config-override -y
 	# Set network-manager to manually installed or it will be autoremoved later.
-	apt install network-manager -y
-	apt install network-manager-gnome -y
+	apt install network-manager network-manager-gnome "$DEBIAN_PULSEAUDIO_CONFIG_OVERRIDE" -y
 fi
 
 if test $CINNAMON -eq 1 ; then
-	apt install task-cinnamon-desktop debian-pulseaudio-config-override -y
+	apt install task-cinnamon-desktop "$DEBIAN_PULSEAUDIO_CONFIG_OVERRIDE" -y
 	#apt install network-manager -y
 	#apt install network-manager-gnome -y
 fi
@@ -353,19 +381,42 @@ if test $INSTALL_DBUS -eq 1 ; then
 		exit 1
 	fi
 fi
-
+if test $INSTALL_NM -eq 1 ; then
+	apt-get download network-manager
+	if test $? -ne 0 ; then
+		echo "Failed to download network-manager, exiting..."
+		exit 1
+	fi
+	apt-get download libnm0
+	if test $? -ne 0 ; then
+		echo "Failed to download libnm0, exiting..."
+		exit 1
+	fi
+fi
+if test $INSTALL_NM_GNOME -eq 1 ; then
+	apt-get download network-manager-gnome
+	if test $? -ne 0 ; then
+		echo "Failed to download network-manager-gnome, exiting..."
+		exit 1
+	fi
+fi
 # REMOVE SOME SYSTEMD RELATED PACKAGES THAT GET IN THE WAY
 dpkg --purge --force-all dbus-user-session
-dpkg --purge --force-all iio-sensor-proxy
+if test "x$VERSION_ID" = "x10" ; then
+	dpkg --purge --force-all iio-sensor-proxy
+fi
 dpkg --purge --force-all libnss-systemd
 dpkg --purge --force-all libpam-systemd
 dpkg --purge --force-all plymouth-label
 dpkg --purge --force-all plymouth
-dpkg --purge --force-all libplymouth4
+dpkg --purge --force-all "$LIBPLYMOUTH"
 # Don't remove breaks desktop-base
 #dpkg --purge --force-all fonts-quicksand
 dpkg --purge --force-all udev
 dpkg --purge --force-all libudev1
+if test "x$VERSION_ID" = "x11" ; then
+	dpkg --purge --force-all systemd-timesyncd
+fi
 
 # DETECT LIBSYSTEMD AND SAVE A COPY TO KEEP APT HAPPY
 LIBSYSTEMD=$(dpkg -L libsystemd0 | grep ".so.0.")
@@ -377,7 +428,7 @@ dpkg --purge --force-all systemd-sysv
 dpkg --purge --force-all libsystemd0
 cp "$LIBSYSTEMD".bak "$LIBSYSTEMD"
 
-# FORCE INSTALL DEVUAN PACKAGES TO BE SURE 
+# FORCE INSTALL DEVUAN PACKAGES TO BE SURE
 dpkg -i --force-all ./libeudev1*.deb
 dpkg -i --force-all ./util-linux*.deb
 dpkg -i --force-all ./libelogind0*.deb
@@ -394,6 +445,12 @@ if test $INSTALL_DBUS -eq 1 ; then
 	dpkg -i --force-all ./dbus_*.deb
 	dpkg -i --force-all ./dbus-x11*.deb
 	dpkg -i --force-all ./libdbus*.deb
+fi
+if test $INSTALL_NM -eq 1 ; then
+	# installs both network-manager and network-manager-gnome
+	# if it exists
+	dpkg -i --force-all ./libnm0*.deb
+	dpkg -i --force-all ./network-manager*.deb
 fi
 
 # CLEANUP
@@ -414,6 +471,12 @@ if test $INSTALL_DBUS -eq 1 ; then
 	rm -f dbus-x11*.deb
 	rm -f libdbus*.deb
 fi
+if test $INSTALL_NM -eq 1 ; then
+	# removes both network-manager and network-manager-gnome
+	# if it exists
+	rm -f libnm0*.deb
+	rm -f network-manager*.deb
+fi
 
 # CHECK FOR INITTAB AND INSTALL IF MISSING
 if test -f /etc/inittab ; then
@@ -428,7 +491,7 @@ INFOTMP=$(mktemp Info-XXXXXXXX.txt)
 if test $KDE -eq 1 -o $GNOME -eq 1 ; then
 	echo "*  You will be rebooted to console.                                            *"; \
 fi
-echo "*  After reboot remove references to debian $VERSION_CODENAME from /etc/apt/sources.list  *" ; \
+echo "*  After reboot remove references to debian $VERSION_CODENAME from /etc/apt/sources.list $PAD*" ; \
 echo "*  and run in a root terminal: export PATH=\$PATH:/usr/sbin:/sbin               *" ; \
 echo "*  and run: dpkg --purge --force-all systemd                                   *" ; \
 if test $LXQT -eq 1 -o $LXDE -eq 1 ; then
@@ -443,6 +506,7 @@ if test $LXQT -eq 1 ; then
 	echo "*  also check and reconfigure your connman-ui preferences                      *" ; \
 fi
 echo "*  and run: apt install --reinstall elogind                                    *" ; \
+echo "*  and run: ntpdate-debian                                                     *" ; \
 echo "*  and run: apt update                                                         *" ; \
 echo "*  and run: apt upgrade                                                        *" ; \
 echo "*  and run: apt dist-upgrade                                                   *" ; \
@@ -458,6 +522,8 @@ fi
 echo "*  and run: reboot                                                             *" ; \
 echo "********************************************************************************" ; } | tee "$PWD/$INFOTMP"
 echo "You can find these instructions in the file: $PWD/$INFOTMP"
+
+chmod 666 "$PWD/$INFOTMP"
 
 if test $LXQT -eq 1 -o $LXDE -eq 1 ; then
 	# WAIT FOR USER TO READ
