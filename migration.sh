@@ -1,6 +1,6 @@
 #!/bin/sh
 #############################################################
-# Debian to Devuan Migrator v.1.9-alfa for desktops         #
+# Debian to Devuan Migrator v.1.8 for desktops              #
 #                                                           #
 # farmatito (c) 2021 <farmatito@tiscali.it> GPLv2           #
 # Script to migrate a standard debian install to devuan     #
@@ -40,16 +40,15 @@ if test "x$VERSION_ID" = "x10" ; then
 	echo "Detected: Debian $VERSION"
 	DEVUAN_CODENAME="beowulf"
 	LIBPLYMOUTH="libplymouth4"
-	DEBIAN_PULSEAUDIO_CONFIG_OVERRIDE="debian-pulseaudio-config-override"
-	GNOME_SCREENSAVER=""
+	INSTALL_DEBIAN_PULSEAUDIO_CONFIG_OVERRIDE=1
+	INSTALL_GNOME_SCREENSAVER=0
 	PAD=" "
 else
 	if test "x$VERSION_ID" = "x11" ; then
 		echo "Detected: Debian $VERSION"
 		DEVUAN_CODENAME="chimaera"
 		LIBPLYMOUTH="libplymouth5"
-		DEBIAN_PULSEAUDIO_CONFIG_OVERRIDE=""
-		GNOME_SCREENSAVER="gnome-screensaver"
+		INSTALL_DEBIAN_PULSEAUDIO_CONFIG_OVERRIDE=0
 		PAD=""
 	fi
 fi
@@ -91,8 +90,8 @@ if test "x$ANS" != "xy" -a "x$ANS" != "xY"; then
 fi
 
 # ntpdate is deprecated in debian but still exists in
-# bullseye repos so we use it here.
-# In the future we will  need to switch to
+# bullseye repos so we still use it here.
+# In the futurewe will  need to switch to
 # ntpsec-ntpdate or sntp -S pool.ntp.org
 # this is less ideal as they have more dependencies.
 # INSTALL NTPDATE IF NEEDED
@@ -106,7 +105,7 @@ else
 	apt install ntpdate
 fi
 echo "Setting date and time with ntpdate-debian"
-ntpdate-debian
+ntpdate-debian pool.ntp.org
 
 # INSTALL WGET IF NEEDED
 WGET=$(which wget)
@@ -124,7 +123,7 @@ if test $? -ne 0 ; then
 	exit 1
 fi
 
-# INSTALL DEVUAN PACKAGES TO INIT MIGRATION
+# DETECT INSTALLED DESKTOP ENVIRONMENTS
 dpkg -L task-gnome-desktop > /dev/null 2>&1
 if test $? -eq 0 ; then
 	echo "Detected GNOME DE"
@@ -133,7 +132,12 @@ if test $? -eq 0 ; then
 	INSTALL_SLIM=1
 	INSTALL_DBUS=1
 	INSTALL_NM=1
+	INSTALL_NM_GNOME=1
+	if test "x$VERSION_ID" = "x11" ; then
+		INSTALL_GNOME_SCREENSAVER=1
+	fi
 fi
+# TODO add gnome-flashback
 
 dpkg -L task-lxde-desktop > /dev/null 2>&1
 if test $? -eq 0 ; then
@@ -141,6 +145,7 @@ if test $? -eq 0 ; then
 	LXDE=1
 	FOUND_DE=1
 	INSTALL_DBUS=1
+	# USES CONNMAN
 fi
 
 dpkg -L task-lxqt-desktop > /dev/null 2>&1
@@ -157,6 +162,8 @@ if test $? -eq 0 ; then
 	XFCE=1
 	FOUND_DE=1
 	INSTALL_DBUS=1
+	INSTALL_NM=1
+	INSTALL_NM_GNOME=1
 fi
 
 dpkg -L task-kde-desktop > /dev/null 2>&1
@@ -237,70 +244,55 @@ rm -f "$DEVUAN_KEYRING"
 # UPDATE
 apt update
 
-# INSTALL BEOWULF PACKAGES TO INIT MIGRATION
+# INSTALL DEVUAN PACKAGES TO INIT MIGRATION
 if test $GNOME -eq 1 ; then
 	apt install task-gnome-desktop -y
 	# gnome-screensaver is needed because in bullseye screen locking
 	# is builtin in gdm3
-	apt install "$DEBIAN_PULSEAUDIO_CONFIG_OVERRIDE" "$GNOME_SCREENSAVER" -y
-	# add autostart entry for gnome-screensaver if needed
-	if test -n "$GNOME_SCREENSAVER" ; then
-		{ echo "[Desktop Entry]"; \
-		  echo "Type=Application"; \
-		  echo "Encoding=UTF-8"; \
-		  echo "Name=Gnome screen saver"; \
-		  echo "TryExec=/usr/bin/gnome-screensaver"; \
-		  echo "Exec=/usr/bin/gnome-screensaver"; \
-		  echo "NoDisplay=true"; \
-		  echo "NotShowIn=XFCE;KDE;"; \
-		  echo "Comment=Allows screen locking in gnome"; } > /etc/xdg/autostart/gscreenlock.desktop
+	if test $INSTALL_GNOME_SCREENSAVER -eq 1 ; then
+		apt install gnome-screensaver -y
+		# add autostart entry for gnome-screensaver
+		ln -s /usr/share/applications/gnome-screensaver.desktop /etc/xdg/autostart/gnome-screensaver.desktop
 	fi
 	# DISABLE GDM3 TO AVOID BLACK SCREEN AT REBOOT
 	systemctl disable gdm3
 fi
 
 if test $LXDE -eq 1 ; then
-	apt install task-lxde-desktop "$DEBIAN_PULSEAUDIO_CONFIG_OVERRIDE" -y
+	apt install task-lxde-desktop -y
+	# uses wicd in debian 10 and connman in debian 11
 fi
 
 if test $LXQT -eq 1 ; then
 	echo "* Select Lightdm as Display manager when prompted!                            *"
 	echo "* Hit Enter to continue                                                       *"
 	read -r DUMMY
-	apt install task-lxqt-desktop "$DEBIAN_PULSEAUDIO_CONFIG_OVERRIDE" -y
+	apt install task-lxqt-desktop -y
 fi
 
 if test $XFCE -eq 1 ; then
 	# Don't install recommends for task-xfce-desktop as it sucks in wicd but
 	# migrating user is used to network-manager and this will spoil his experience.
 	apt install task-xfce-desktop --no-install-recommends -y
-	# Set network-manager to manually installed or it will be autoremoved later.
-	apt install network-manager network-manager-gnome "$DEBIAN_PULSEAUDIO_CONFIG_OVERRIDE" -y
 fi
 
 if test $KDE -eq 1 ; then
 	echo "* Select slim as Display manager when prompted!                               *"
 	echo "* Hit Enter to continue                                                       *"
 	read -r DUMMY
-	apt install task-kde-desktop slim --no-install-recommends "$DEBIAN_PULSEAUDIO_CONFIG_OVERRIDE" -y
+	apt install task-kde-desktop slim --no-install-recommends -y
 	systemctl disable sddm
 	systemctl disable slim
-	#apt install network-manager -y
-	#apt install plasm-nm -y
 fi
 
 if test $MATE -eq 1 ; then
 	# Don't install recommends for task-mate-desktop as it sucks in wicd but
 	# migrating user is used to network-manager and this will spoil his experience.
 	apt install task-mate-desktop --no-install-recommends -y
-	# Set network-manager to manually installed or it will be autoremoved later.
-	apt install network-manager network-manager-gnome "$DEBIAN_PULSEAUDIO_CONFIG_OVERRIDE" -y
 fi
 
 if test $CINNAMON -eq 1 ; then
-	apt install task-cinnamon-desktop "$DEBIAN_PULSEAUDIO_CONFIG_OVERRIDE" -y
-	#apt install network-manager -y
-	#apt install network-manager-gnome -y
+	apt install task-cinnamon-desktop -y
 fi
 
 # DOWNLOAD PACKAGES FOR LATER USE
@@ -400,6 +392,26 @@ if test $INSTALL_NM_GNOME -eq 1 ; then
 		exit 1
 	fi
 fi
+if test $INSTALL_DEBIAN_PULSEAUDIO_CONFIG_OVERRIDE -eq 1 ; then
+	apt-get download debian-pulseaudio-config-override
+	if test $? -ne 0 ; then
+		echo "Failed to debian-pulseaudio-config-override, exiting..."
+		exit 1
+	fi
+fi
+
+# INSTALL DEVUAN NETWORK-MANAGER
+# or set it to manually installed so that it will not be autoremoved later.
+# ORDER MATTERS!
+if test $INSTALL_NM_GNOME -eq 1 ; then
+	dpkg -i --force-all ./network-manager-gnome*.deb
+fi
+if test $INSTALL_NM -eq 1 ; then
+	# installs both network-manager and network-manager-gnome
+	# if it exists
+	dpkg -i --force-all ./libnm0*.deb
+	dpkg -i --force-all ./network-manager_*.deb
+fi
 # REMOVE SOME SYSTEMD RELATED PACKAGES THAT GET IN THE WAY
 dpkg --purge --force-all dbus-user-session
 if test "x$VERSION_ID" = "x10" ; then
@@ -446,11 +458,8 @@ if test $INSTALL_DBUS -eq 1 ; then
 	dpkg -i --force-all ./dbus-x11*.deb
 	dpkg -i --force-all ./libdbus*.deb
 fi
-if test $INSTALL_NM -eq 1 ; then
-	# installs both network-manager and network-manager-gnome
-	# if it exists
-	dpkg -i --force-all ./libnm0*.deb
-	dpkg -i --force-all ./network-manager*.deb
+if test $INSTALL_DEBIAN_PULSEAUDIO_CONFIG_OVERRIDE -eq 1 ; then
+	dpkg -i --force-all ./debian-pulseaudio-config-override -y
 fi
 
 # CLEANUP
@@ -471,11 +480,17 @@ if test $INSTALL_DBUS -eq 1 ; then
 	rm -f dbus-x11*.deb
 	rm -f libdbus*.deb
 fi
+if test $INSTALL_NM_GNOME -eq 1 ; then
+	rm -f network-manager-gnome*.deb
+fi
 if test $INSTALL_NM -eq 1 ; then
 	# removes both network-manager and network-manager-gnome
 	# if it exists
 	rm -f libnm0*.deb
-	rm -f network-manager*.deb
+	rm -f network-manager_*.deb
+fi
+if test $INSTALL_DEBIAN_PULSEAUDIO_CONFIG_OVERRIDE -eq 1 ; then
+	rm -f debian-pulseaudio-config-override
 fi
 
 # CHECK FOR INITTAB AND INSTALL IF MISSING
@@ -497,16 +512,19 @@ echo "*  and run: dpkg --purge --force-all systemd                              
 if test $LXQT -eq 1 -o $LXDE -eq 1 ; then
 	echo "*  reconfigure your /etc/network/interfaces file to use old-fashion network    *" ; \
 	echo "*  names e.g. eth0 or wlan0 (or add net.ifnames=1 to grub command line),       *" ; \
-	echo "*  you will be prompted to do it now if you like                               *" ; \
+	echo "*  you will be prompted to do it now if you like.                              *" ; \
 fi
-if test $LXDE -eq 1 ; then
+if test $LXQT -eq 1; then
+	echo "*  also check your connman-ui preferences                                      *" ; \
+fi
+if test "x$VERSION_ID" = "x11" -a $LXDE -eq 1; then
+	echo "*  also check your connman-ui preferences                                      *" ; \
+elif test "x$VERSION_ID" = "x10" -a $LXDE -eq 1 ; then
 	echo "*  also check and reconfigure your wicd preferences                            *" ; \
 fi
-if test $LXQT -eq 1 ; then
-	echo "*  also check and reconfigure your connman-ui preferences                      *" ; \
-fi
+
 echo "*  and run: apt install --reinstall elogind                                    *" ; \
-echo "*  and run: ntpdate-debian                                                     *" ; \
+echo "*  and run: ntpdate-debian pool.ntp.org                                        *" ; \
 echo "*  and run: apt update                                                         *" ; \
 echo "*  and run: apt upgrade                                                        *" ; \
 echo "*  and run: apt dist-upgrade                                                   *" ; \
