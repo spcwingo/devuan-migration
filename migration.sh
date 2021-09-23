@@ -145,7 +145,8 @@ if test $? -eq 0 ; then
 	LXDE=1
 	FOUND_DE=1
 	INSTALL_DBUS=1
-	# USES CONNMAN
+	# USES CONNMAN in debian 11
+	# USES WICD in debian 10
 fi
 
 dpkg -L task-lxqt-desktop > /dev/null 2>&1
@@ -484,8 +485,6 @@ if test $INSTALL_NM_GNOME -eq 1 ; then
 	rm -f network-manager-gnome*.deb
 fi
 if test $INSTALL_NM -eq 1 ; then
-	# removes both network-manager and network-manager-gnome
-	# if it exists
 	rm -f libnm0*.deb
 	rm -f network-manager_*.deb
 fi
