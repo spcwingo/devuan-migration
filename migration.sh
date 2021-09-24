@@ -258,7 +258,8 @@ if test $GNOME -eq 1 ; then
 	echo "* Select slim as Display manager when prompted!                               *"
 	echo "* Hit Enter to continue                                                       *"
 	read -r DUMMY
-	apt install task-gnome-desktop slim --no-install-recommends -y
+	apt install task-gnome-desktop --no-install-recommends -y  > /dev/null 2>&1
+	apt install slim
 	# gnome-screensaver is needed because in bullseye screen locking
 	# is builtin in gdm3
 	if test $INSTALL_GNOME_SCREENSAVER -eq 1 ; then
@@ -280,8 +281,8 @@ if test $LXQT -eq 1 ; then
 	echo "* Select slim as Display manager when prompted!                               *"
 	echo "* Hit Enter to continue                                                       *"
 	read -r DUMMY
-	apt install task-lxqt-desktop slim --no-install-recommends -y
-	apt install slim > /dev/null 2>&1
+	apt install task-lxqt-desktop --no-install-recommends -y > /dev/null 2>&1
+	apt install slim
 	systemctl disable sddm
 	systemctl disable slim
 fi
@@ -296,7 +297,8 @@ if test $KDE -eq 1 ; then
 	echo "* Select slim as Display manager when prompted!                               *"
 	echo "* Hit Enter to continue                                                       *"
 	read -r DUMMY
-	apt install task-kde-desktop slim --no-install-recommends -y
+	apt install task-kde-desktop --no-install-recommends -y > /dev/null 2>&1
+	apt install slim
 	systemctl disable sddm
 	systemctl disable slim
 
