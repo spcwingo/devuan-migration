@@ -497,14 +497,13 @@ echo "**************************************************************************
 echo "You can find these instructions in the file: $PWD/$INFOTMP"
 
 echo "#!/bin/sh" > $PWD/migration-stage2.sh
-echo "Setting PATH=$PATH:/usr/sbin:/sbin" >> $PWD/migration-stage2.sh
+echo "echo \"Setting PATH=$PATH:/usr/sbin:/sbin\"" >> $PWD/migration-stage2.sh
 echo "export PATH=\$PATH:/usr/sbin:/sbin" >> $PWD/migration-stage2.sh
-echo "Removing saved copy of $LIBSYSTEMD" >> $PWD/migration-stage2.sh
+echo "echo \"Removing saved copy of $LIBSYSTEMD\"" >> $PWD/migration-stage2.sh
 echo "rm -f $LIBSYSTEMD" >>  $PWD/migration-stage2.sh
 echo "dpkg --purge --force-all systemd" >> $PWD/migration-stage2.sh
 echo "apt install --reinstall elogind" >> $PWD/migration-stage2.sh
-echo "Removing saved copy of $LIBSYSTEMD" >> $PWD/migration-stage2.sh
-echo "Setting date and time with ntpdate-debian" >> $PWD/migration-stage2.sh
+echo "echo \"Setting date and time with ntpdate-debian\"" >> $PWD/migration-stage2.sh
 echo "ntpdate-debian pool.ntp.org" >> $PWD/migration-stage2.sh
 echo "apt update" >> $PWD/migration-stage2.sh
 # TODO add -y here?
@@ -516,7 +515,7 @@ echo "apt autoremove" >> $PWD/migration-stage2.sh
 echo "apt remove ntpdate-debian" >> $PWD/migration-stage2.sh
 echo "echo \"You can reboot now\"" >> $PWD/migration-stage2.sh
 
-chmod 700 "$PWD/migration-stage2.sh"
+chmod 766 "$PWD/migration-stage2.sh"
 chmod 666 "$PWD/$INFOTMP"
 
 if test $LXQT -eq 1 -o $LXDE -eq 1 ; then
@@ -533,12 +532,7 @@ if test $LXQT -eq 1 -o $LXDE -eq 1 ; then
 fi
 
 # DONE
-#echo "Hit Enter to reboot"
-#read -r DUMMY
 echo "You can reboot now" 
 
 # CLEANUP
 rm -f /etc/apt/preferences.d/"$DEVUAN_CODENAME"
-
-# SYSTEMD IS STILL RUNNING SO USE IT FOR A CLEANER REBOOT
-#systemctl --force reboot
