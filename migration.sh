@@ -95,7 +95,7 @@ fi
 
 # ntpdate is deprecated in debian but still exists in
 # bullseye repos so we still use it here.
-# In the futurewe will  need to switch to
+# In the future we will  need to switch to
 # ntpsec-ntpdate or sntp -S pool.ntp.org
 # this is less ideal as they have more dependencies.
 # INSTALL NTPDATE IF NEEDED
@@ -374,14 +374,11 @@ if test $INSTALL_NM_GNOME -eq 1 ; then
 	dpkg -i --force-all ./network-manager-gnome*.deb > /dev/null 2>&1
 fi
 if test $INSTALL_NM -eq 1 ; then
-	# installs both network-manager and network-manager-gnome
-	# if it exists
 	echo "Installing libnm0" 
 	dpkg -i --force-all ./libnm0*.deb > /dev/null 2>&1 
 		echo "Installing network-manager"
 	dpkg -i --force-all ./network-manager_*.deb > /dev/null 2>&1
 fi
-
 
 # REMOVE SOME SYSTEMD RELATED PACKAGES THAT GET IN THE WAY
 # Don't remove fonts-quicksand ,breaks desktop-base
