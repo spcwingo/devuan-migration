@@ -512,7 +512,7 @@ echo "apt dist-upgrade" >> $PWD/migration-stage2.sh
 # Don't run apt autoremove --purge or we risk deleting some conf files
 # from packages we erroneously removed 
 echo "apt autoremove" >> $PWD/migration-stage2.sh
-echo "apt remove ntpdate-debian" >> $PWD/migration-stage2.sh
+echo "apt remove ntpdate" >> $PWD/migration-stage2.sh
 echo "echo \"You can reboot now\"" >> $PWD/migration-stage2.sh
 
 chmod 766 "$PWD/migration-stage2.sh"
