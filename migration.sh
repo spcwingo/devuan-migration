@@ -510,7 +510,9 @@ echo "apt dist-upgrade" >> $PWD/migration-stage2.sh
 # from packages we erroneously removed 
 echo "apt autoremove" >> $PWD/migration-stage2.sh
 echo "apt remove ntpdate" >> $PWD/migration-stage2.sh
-echo "echo \"You can reboot now\"" >> $PWD/migration-stage2.sh
+echo "echo \"Hit Enter to reboot\"" >> $PWD/migration-stage2.sh
+echo "read -r DUMMY" >> $PWD/migration-stage2.sh
+echo "reboot" >> $PWD/migration-stage2.sh
 
 chmod 766 "$PWD/migration-stage2.sh"
 chmod 666 "$PWD/$INFOTMP"
