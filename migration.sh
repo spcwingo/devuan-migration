@@ -1,6 +1,6 @@
 #!/bin/sh
 #############################################################
-# Debian to Devuan Migrator v.1.8 for desktops              #
+# Debian to Devuan Migrator v.1.9-alfa for desktops         #
 #                                                           #
 # farmatito (c) 2021 <farmatito@tiscali.it> GPLv2           #
 # Script to migrate a standard debian install to devuan     #
