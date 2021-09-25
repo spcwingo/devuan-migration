@@ -20,6 +20,7 @@
 
 FOUND_DE=0
 GNOME=0
+GNOME_FLASHBACK=0
 LXDE=0
 LXQT=0
 XFCE=0
@@ -144,7 +145,18 @@ if test $? -eq 0 ; then
 	fi
 	# USES GDM3 but is problematic install slim instead
 fi
-# TODO add gnome-flashback
+
+dpkg -L task-gnome-flashback-desktop > /dev/null 2>&1
+if test $? -eq 0 ; then
+	echo "Detected GNOME FLASHBACK DE"
+	GNOME_FLASHBACK=1
+	FOUND_DE=1
+	INSTALL_DBUS=1
+	INSTALL_NM=1
+	INSTALL_NM_GNOME=1
+	INSTALL_GNOME_SCREENSAVER=1
+	# USES GDM3 but is problematic install slim instead
+fi
 
 dpkg -L task-lxde-desktop > /dev/null 2>&1
 if test $? -eq 0 ; then
@@ -259,6 +271,26 @@ apt update > /dev/null 2>&1
 
 # INSTALL DEVUAN PACKAGES TO INIT MIGRATION
 if test $GNOME -eq 1 ; then
+	echo "* Select slim as Display manager when prompted!                               *"
+	echo "* Hit Enter to continue                                                       *"
+	read -r DUMMY
+	echo "Installing task-gnome-desktop"
+	apt install task-gnome-desktop --no-install-recommends -y  > /dev/null 2>&1
+	echo "Installing slim DM"
+	apt install slim -yq
+	# gnome-screensaver is needed because in bullseye screen locking
+	# is builtin in gdm3
+	if test $INSTALL_GNOME_SCREENSAVER -eq 1 ; then
+		echo "Installing gnome-screensaver" 
+		apt install gnome-screensaver -y  > /dev/null 2>&1
+		# add autostart entry for gnome-screensaver
+		ln -s /usr/share/applications/gnome-screensaver.desktop /etc/xdg/autostart/gnome-screensaver.desktop
+	fi
+	# DISABLE GDM3 TO AVOID BLACK SCREEN AT REBOOT - PARANOIA
+	systemctl disable gdm3
+fi
+
+if test $GNOME_FLASHBACK -eq 1 ; then
 	echo "* Select slim as Display manager when prompted!                               *"
 	echo "* Hit Enter to continue                                                       *"
 	read -r DUMMY
