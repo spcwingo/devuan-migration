@@ -40,6 +40,8 @@ if test "x$VERSION_ID" = "x10" ; then
 	echo "Detected: Debian $VERSION"
 	DEVUAN_CODENAME="beowulf"
 	LIBPLYMOUTH="libplymouth4"
+	IIO_SENSORS_PROXY="iio-sensor-proxy"
+	SYSTEMD_TIMESYNCD=""
 	INSTALL_DEBIAN_PULSEAUDIO_CONFIG_OVERRIDE=1
 	INSTALL_GNOME_SCREENSAVER=0
 	PAD=" "
@@ -48,6 +50,8 @@ else
 		echo "Detected: Debian $VERSION"
 		DEVUAN_CODENAME="chimaera"
 		LIBPLYMOUTH="libplymouth5"
+		IIO_SENSORS_PROXY=""
+		SYSTEMD_TIMESYNCD="systemd-timesyncd"
 		INSTALL_DEBIAN_PULSEAUDIO_CONFIG_OVERRIDE=0
 		PAD=""
 	fi
@@ -258,33 +262,38 @@ if test $GNOME -eq 1 ; then
 	echo "* Select slim as Display manager when prompted!                               *"
 	echo "* Hit Enter to continue                                                       *"
 	read -r DUMMY
+	echo "Installing task-gnome-desktop"
 	apt install task-gnome-desktop --no-install-recommends -y  > /dev/null 2>&1
-	apt install slim
+	echo "Installing slim DM"
+	apt install slim -yq
 	# gnome-screensaver is needed because in bullseye screen locking
 	# is builtin in gdm3
 	if test $INSTALL_GNOME_SCREENSAVER -eq 1 ; then
+		echo "Installing gnome-screensaver" 
 		apt install gnome-screensaver -y  > /dev/null 2>&1
 		# add autostart entry for gnome-screensaver
 		ln -s /usr/share/applications/gnome-screensaver.desktop /etc/xdg/autostart/gnome-screensaver.desktop
 	fi
-	# DISABLE GDM3 TO AVOID BLACK SCREEN AT REBOOT
+	# DISABLE GDM3 TO AVOID BLACK SCREEN AT REBOOT - PARANOIA
 	systemctl disable gdm3
-	systemctl disable slim
 fi
 
 if test $LXDE -eq 1 ; then
+	echo "Install task-lxde-desktop"
 	apt install task-lxde-desktop -y > /dev/null 2>&1
 	# uses wicd in debian 10 and connman in debian 11
 fi
 
 if test $LXQT -eq 1 ; then
+	echo "Installing task-lxqt-desktop"
+	apt install task-lxqt-desktop --no-install-recommends -y > /dev/null 2>&1
 	echo "* Select slim as Display manager when prompted!                               *"
 	echo "* Hit Enter to continue                                                       *"
 	read -r DUMMY
-	apt install task-lxqt-desktop --no-install-recommends -y > /dev/null 2>&1
-	apt install slim
+	echo "Installing slim DM"
+	apt install slim -yq
+	# PARANOIA
 	systemctl disable sddm
-	systemctl disable slim
 fi
 
 if test $XFCE -eq 1 ; then
@@ -298,9 +307,10 @@ if test $KDE -eq 1 ; then
 	echo "* Hit Enter to continue                                                       *"
 	read -r DUMMY
 	apt install task-kde-desktop --no-install-recommends -y > /dev/null 2>&1
-	apt install slim
+	apt install slim -y
+	# PARANOIA
 	systemctl disable sddm
-	systemctl disable slim
+	#systemctl disable slim
 
 fi
 
@@ -315,7 +325,7 @@ if test $CINNAMON -eq 1 ; then
 fi
 
 # DOWNLOAD PACKAGES FOR LATER USE
-LIST="\
+DOWNLOAD_LIST="\
 util-linux \
 libelogind0 \
 libpam-elogind \
@@ -330,22 +340,22 @@ eudev \
 libeudev1"
 
 if test $INSTALL_DBUS -eq 1 ; then
-	LIST="$LIST dbus  dbus-x11 libdbus-1-3"
+	DOWNLOAD_LIST="$DOWNLOAD_LIST dbus  dbus-x11 libdbus-1-3"
 fi
 
 if test $INSTALL_NM -eq 1 ; then
-	LIST="$LIST network-manager libnm0"
+	DOWNLOAD_LIST="$DOWNLOAD_LIST network-manager libnm0"
 fi
 
 if test $INSTALL_NM_GNOME -eq 1 ; then
-	LIST="$LIST network-manager-gnome"
+	DOWNLOAD_LIST="$DOWNLOAD_LIST network-manager-gnome"
 fi
 
 if test $INSTALL_DEBIAN_PULSEAUDIO_CONFIG_OVERRIDE -eq 1 ; then
-	LIST="$LIST debian-pulseaudio-config-override"
+	DOWNLOAD_LIST="$DOWNLOAD_LIST debian-pulseaudio-config-override"
 fi
 
-for DEB in $LIST
+for DEB in $DOWNLOAD_LIST
 do
 	echo -n "Downloading $DEB..."
 	apt-get download $DEB > /dev/null 2>&1
@@ -371,37 +381,34 @@ if test $INSTALL_NM -eq 1 ; then
 		echo "Installing network-manager"
 	dpkg -i --force-all ./network-manager_*.deb > /dev/null 2>&1
 fi
+
+
 # REMOVE SOME SYSTEMD RELATED PACKAGES THAT GET IN THE WAY
-echo "Removing dbus-user-session"
-dpkg --purge --force-all dbus-user-session > /dev/null 2>&1
-if test "x$VERSION_ID" = "x10" ; then
-	echo "Removing iio-sensor-proxy"
-	dpkg --purge --force-all iio-sensor-proxy > /dev/null 2>&1
-fi
-echo "Removing libnss-systemd"
-dpkg --purge --force-all libnss-systemd > /dev/null 2>&1
-echo "Removing libpam-systemd"
-dpkg --purge --force-all libpam-systemd > /dev/null 2>&1
-echo "Removing plymouth-label"
-dpkg --purge --force-all plymouth-label > /dev/null 2>&1
-echo "Removing plymouth"
-dpkg --purge --force-all plymouth > /dev/null 2>&1
-echo "Removing $LIBPLYMOUTH"
-dpkg --purge --force-all "$LIBPLYMOUTH" > /dev/null 2>&1
-# Don't remove breaks desktop-base
-#dpkg --purge --force-all fonts-quicksand
-echo "Removing udev"
-dpkg --purge --force-all udev > /dev/null 2>&1
-echo "Removing libudev1"
-dpkg --purge --force-all libudev1 > /dev/null 2>&1
-if test "x$VERSION_ID" = "x11" ; then
-echo "Removing systemd-timesyncd"
-	dpkg --purge --force-all systemd-timesyncd > /dev/null 2>&1
-fi
-# DETECT LIBSYSTEMD AND SAVE A COPY TO KEEP APT HAPPY
+# Don't remove fonts-quicksand ,breaks desktop-base
+REMOVE_LIST="\
+dbus-user-session \
+$IIO_SENSORS_PROXY \
+libnss-systemd \
+libpam-systemd \
+plymouth-label \
+plymouth \
+$LIBPLYMOUTH \
+udev \
+libudev1 \
+$SYSTEMD_TIMESYNCD"
+
+for DEB in $REMOVE_LIST
+do
+	echo "Removing $DEB"
+	dpkg --purge --force-all $DEB > /dev/null 2>&1
+done
+
+# DETECT LIBSYSTEMD AND SAVE A COPY TO KEEP APT and SYSTEMCTL HAPPY
 LIBSYSTEMD=$(dpkg -L libsystemd0 | grep ".so.0.")
 echo "Saving a copy of "$LIBSYSTEMD"" 
 cp "$LIBSYSTEMD" "$LIBSYSTEMD".bak
+
+
 # BEGIN TO REMOVE SYSTEMD
 echo "Removing systemd-sysv"
 dpkg --purge --force-all systemd-sysv > /dev/null 2>&1
@@ -409,76 +416,53 @@ dpkg --purge --force-all systemd-sysv > /dev/null 2>&1
 #dpkg --purge --force-all systemd
 echo "Removing libsystemd0"
 dpkg --purge --force-all libsystemd0 > /dev/null 2>&1
+# RESTORE LIBSYSTEMD
 cp "$LIBSYSTEMD".bak "$LIBSYSTEMD"
 
-# FORCE INSTALL DEVUAN PACKAGES TO BE SURE
-echo "Installing devuan's libeudev1"
-dpkg -i --force-all ./libeudev1*.deb > /dev/null 2>&1
-echo "Installing devuan's util-linux"
-dpkg -i --force-all ./util-linux*.deb > /dev/null 2>&1
-echo "Installing devuan's libelogind0"
-dpkg -i --force-all ./libelogind0*.deb > /dev/null 2>&1
-echo "Installing devuan's elogind"
-dpkg -i --force-all ./elogind*.deb > /dev/null 2>&1
-echo "Installing devuan's libpam-elogind"
-dpkg -i --force-all ./libpam-elogind*.deb > /dev/null 2>&1
-echo "Installing devuan's eudev"
-dpkg -i --force-all ./eudev*.deb > /dev/null 2>&1
-echo "Installing devuan's insserv"
-dpkg -i --force-all ./insserv*.deb > /dev/null 2>&1
-echo "Installing devuan's startpar"
-dpkg -i --force-all ./startpar*.deb > /dev/null 2>&1
-echo "Installing devuan's sysv-rc"
-dpkg -i --force-all ./sysv-rc*.deb > /dev/null 2>&1
-echo "Installing devuan's initscripts"
-dpkg -i --force-all ./initscripts*.deb > /dev/null 2>&1
-echo "Installing devuan's sysvinit-core"
-dpkg -i --force-all ./sysvinit-core*.deb > /dev/null 2>&1
-echo "Installing devuan's init"
-dpkg -i --force-all ./init*.deb > /dev/null 2>&1
+# ORDER MATTERS!
+DEVUAN_LIST="\
+libeudev1 \
+util-linux \
+libelogind0 \
+elogind \
+libpam-elogind \
+eudev \
+insserv \
+startpar \
+sysv-rc \
+initscripts \
+sysvinit-core \
+init"
 
 if test $INSTALL_DBUS -eq 1 ; then
-	echo "Installing devuan's dbus"
-	dpkg -i --force-all ./dbus_*.deb > /dev/null 2>&1
-	echo "Installing devuan's dbus-x11"
-	dpkg -i --force-all ./dbus-x11*.deb > /dev/null 2>&1
-	echo "Installing devuan's libdbus"
-	dpkg -i --force-all ./libdbus*.deb > /dev/null 2>&1
+	DEVUAN_LIST="$DEVUAN_LIST dbus dbus-x11 libdbus"
 fi
+
 if test $INSTALL_DEBIAN_PULSEAUDIO_CONFIG_OVERRIDE -eq 1 ; then
-	echo "Installing devuan's debian-pulseaudio-config-override"
-	dpkg -i --force-all ./debian-pulseaudio-config-override > /dev/null 2>&1
+	DEVUAN_LIST="$DEVUAN_LIST debian-pulseaudio-config-override"
 fi
+
+# FORCE INSTALL DEVUAN PACKAGES TO BE SURE
+for DEBNAME in $DEVUAN_LIST
+do
+	echo "Installing $DEBNAME"
+	dpkg -i --force-all ./$DEBNAME*.deb > /dev/null 2>&1
+done
 
 # CLEANUP
-echo "Removing downloaded packages"
-rm -f util-linux*.deb
-rm -f libelogind0*.deb
-rm -f libpam-elogind*.deb
-rm -f elogind*.deb
-rm -f init*.deb
-rm -f initscripts*.deb
-rm -f sysv-rc*.deb
-rm -f sysvinit-core*.deb
-rm -f insserv*.deb
-rm -f startpar*.deb
-rm -f eudev*.deb
-rm -f libeudev1*.deb
-if test $INSTALL_DBUS -eq 1 ; then
-	rm -f dbus_*.deb
-	rm -f dbus-x11*.deb
-	rm -f libdbus*.deb
-fi
+CLEANUP_LIST="$DEVUAN_LIST"
 if test $INSTALL_NM_GNOME -eq 1 ; then
-	rm -f network-manager-gnome*.deb
+	CLEANUP_LIST="$CLEANUP_LIST network-manager-gnome"
 fi
 if test $INSTALL_NM -eq 1 ; then
-	rm -f libnm0*.deb
-	rm -f network-manager_*.deb
+	CLEANUP_LIST="$CLEANUP_LIST libnm0 network-manager_"
 fi
-if test $INSTALL_DEBIAN_PULSEAUDIO_CONFIG_OVERRIDE -eq 1 ; then
-	rm -f debian-pulseaudio-config-override
-fi
+
+for DEBNAME in $CLEANUP_LIST
+do
+	echo "Deleting downloaded package: $DEBNAME"
+	rm -f $DEBNAME*.deb
+done
 
 # CHECK FOR INITTAB AND INSTALL IF MISSING
 echo -n "Checking for existence of /etc/inittab: " 
@@ -493,14 +477,9 @@ fi
 # INSTRUCTIONS FOR STAGE 2
 INFOTMP=$(mktemp Info-XXXXXXXX.txt)
 { echo "********************************************************************************"; \
-if test $KDE -eq 1 -o $GNOME -eq 1 -o $LXQT -eq 1; then
-	echo "*  You will be rebooted to console.                                            *" ; \
-fi
 echo "*  After reboot remove references to debian $VERSION_CODENAME from /etc/apt/sources.list$PAD*" ; \
-echo "*  and run the stage 2 script:                                                     *" ; \
+echo "*  and run the stage 2 script in a root shell:                                 *" ; \
 echo "$PWD/migration-stage2.sh" ; \
-#echo "*  and run in a root terminal: export PATH=\$PATH:/usr/sbin:/sbin               *" ; \
-#echo "*  and run: dpkg --purge --force-all systemd                                   *" ; \
 if test $LXQT -eq 1 -o $LXDE -eq 1 ; then
 	echo "*  Reconfigure your /etc/network/interfaces file to use old-fashion network    *" ; \
 	echo "*  names e.g. eth0 or wlan0 (or add net.ifnames=1 to grub command line),       *" ; \
@@ -518,22 +497,24 @@ echo "**************************************************************************
 echo "You can find these instructions in the file: $PWD/$INFOTMP"
 
 echo "#!/bin/sh" > $PWD/migration-stage2.sh
+echo "Setting PATH=$PATH:/usr/sbin:/sbin" >> $PWD/migration-stage2.sh
 echo "export PATH=\$PATH:/usr/sbin:/sbin" >> $PWD/migration-stage2.sh
+echo "Removing saved copy of $LIBSYSTEMD" >> $PWD/migration-stage2.sh
+echo "rm -f $LIBSYSTEMD" >>  $PWD/migration-stage2.sh
 echo "dpkg --purge --force-all systemd" >> $PWD/migration-stage2.sh
 echo "apt install --reinstall elogind" >> $PWD/migration-stage2.sh
+echo "Removing saved copy of $LIBSYSTEMD" >> $PWD/migration-stage2.sh
+echo "Setting date and time with ntpdate-debian" >> $PWD/migration-stage2.sh
 echo "ntpdate-debian pool.ntp.org" >> $PWD/migration-stage2.sh
 echo "apt update" >> $PWD/migration-stage2.sh
+# TODO add -y here?
 echo "apt upgrade" >> $PWD/migration-stage2.sh
 echo "apt dist-upgrade" >> $PWD/migration-stage2.sh
-# Don't run apt autoremove --purge or we risk deleting some conf files from packages
-# we erroneously removed 
+# Don't run apt autoremove --purge or we risk deleting some conf files
+# from packages we erroneously removed 
 echo "apt autoremove" >> $PWD/migration-stage2.sh
-if test $KDE -eq 1 -o $GNOME -eq 1 -o $LXQT -eq 1; then
-	echo "update-rc.d slim enable" >> $PWD/migration-stage2.sh
-fi
-echo "echo \"Hit Enter to reboot\"" >> $PWD/migration-stage2.sh
-echo "read -r DUMMY" >> $PWD/migration-stage2.sh
-echo "reboot" >> $PWD/migration-stage2.sh
+echo "apt remove ntpdate-debian" >> $PWD/migration-stage2.sh
+echo "echo \"You can reboot now\"" >> $PWD/migration-stage2.sh
 
 chmod 700 "$PWD/migration-stage2.sh"
 chmod 666 "$PWD/$INFOTMP"
@@ -552,13 +533,12 @@ if test $LXQT -eq 1 -o $LXDE -eq 1 ; then
 fi
 
 # DONE
-echo "Hit Enter to reboot"
-read -r DUMMY
+#echo "Hit Enter to reboot"
+#read -r DUMMY
+echo "You can reboot now" 
 
 # CLEANUP
 rm -f /etc/apt/preferences.d/"$DEVUAN_CODENAME"
 
-rm -f "$LIBSYSTEMD"
-
 # SYSTEMD IS STILL RUNNING SO USE IT FOR A CLEANER REBOOT
-systemctl --force reboot
+#systemctl --force reboot
