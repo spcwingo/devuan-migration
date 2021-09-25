@@ -5,6 +5,7 @@ Script to migrate a standard Debian install to Devuan.
 Supported OS versions:
 
 a) Debian buster to Devuan beowulf
+
 b) Debian bullseye to Devuan chimaera (alfa)
 
 Supported DE's:
