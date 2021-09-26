@@ -31,6 +31,7 @@ NETWORK=0
 INSTALL_DBUS=0
 INSTALL_NM=0
 INSTALL_NM_GNOME=0
+INSTALL_NM_KDE=0
 _CONTRIB=""
 _NONFREE=""
 
@@ -46,16 +47,18 @@ if test "x$VERSION_ID" = "x10" ; then
 	INSTALL_DEBIAN_PULSEAUDIO_CONFIG_OVERRIDE=1
 	INSTALL_GNOME_SCREENSAVER=0
 	PAD=" "
+elif test "x$VERSION_ID" = "x11" ; then
+	echo "Detected: Debian $VERSION"
+	DEVUAN_CODENAME="chimaera"
+	LIBPLYMOUTH="libplymouth5"
+	IIO_SENSORS_PROXY=""
+	SYSTEMD_TIMESYNCD="systemd-timesyncd"
+	INSTALL_DEBIAN_PULSEAUDIO_CONFIG_OVERRIDE=0
+	PAD=""
 else
-	if test "x$VERSION_ID" = "x11" ; then
-		echo "Detected: Debian $VERSION"
-		DEVUAN_CODENAME="chimaera"
-		LIBPLYMOUTH="libplymouth5"
-		IIO_SENSORS_PROXY=""
-		SYSTEMD_TIMESYNCD="systemd-timesyncd"
-		INSTALL_DEBIAN_PULSEAUDIO_CONFIG_OVERRIDE=0
-		PAD=""
-	fi
+	echo "Unsupported Debian Version: $VERSION"
+	echo "Exiting..."
+	exit 1
 fi
 
 # PROGRAMS NEEDED
@@ -194,6 +197,8 @@ if test $? -eq 0 ; then
 	KDE=1
 	FOUND_DE=1
 	INSTALL_DBUS=1
+	INSTALL_NM=1
+	INSTALL_NM_KDE=1
 	# USES SDDM but is problematic install slim instead
 fi
 
@@ -335,11 +340,13 @@ if test $XFCE -eq 1 ; then
 fi
 
 if test $KDE -eq 1 ; then
+	echo "Installing task-kde-desktop"
+	apt install task-kde-desktop --no-install-recommends -y > /dev/null 2>&1
 	echo "* Select slim as Display manager when prompted!                               *"
 	echo "* Hit Enter to continue                                                       *"
 	read -r DUMMY
-	apt install task-kde-desktop --no-install-recommends -y > /dev/null 2>&1
-	apt install slim -y
+	echo "Installing slim DM"
+	apt install slim -yq
 	# PARANOIA
 	systemctl disable sddm
 	#systemctl disable slim
@@ -383,6 +390,10 @@ if test $INSTALL_NM_GNOME -eq 1 ; then
 	DOWNLOAD_LIST="$DOWNLOAD_LIST network-manager-gnome"
 fi
 
+if test $INSTALL_NM_KDE -eq 1 ; then
+	DOWNLOAD_LIST="$DOWNLOAD_LIST plasma-nm"
+fi
+
 if test $INSTALL_DEBIAN_PULSEAUDIO_CONFIG_OVERRIDE -eq 1 ; then
 	DOWNLOAD_LIST="$DOWNLOAD_LIST debian-pulseaudio-config-override"
 fi
@@ -404,6 +415,10 @@ done
 if test $INSTALL_NM_GNOME -eq 1 ; then
 	echo "Installing network-manager-gnome" 
 	dpkg -i --force-all ./network-manager-gnome*.deb > /dev/null 2>&1
+fi
+if test $INSTALL_NM_KDE -eq 1 ; then
+	echo "Installing plasma-nm" 
+	dpkg -i --force-all ./plasma-nm*.deb > /dev/null 2>&1
 fi
 if test $INSTALL_NM -eq 1 ; then
 	echo "Installing libnm0" 
@@ -482,6 +497,9 @@ done
 CLEANUP_LIST="$DEVUAN_LIST"
 if test $INSTALL_NM_GNOME -eq 1 ; then
 	CLEANUP_LIST="$CLEANUP_LIST network-manager-gnome"
+fi
+if test $INSTALL_NM_GNOME -eq 1 ; then
+	CLEANUP_LIST="$CLEANUP_LIST plasma-nm"
 fi
 if test $INSTALL_NM -eq 1 ; then
 	CLEANUP_LIST="$CLEANUP_LIST libnm0 network-manager_"
