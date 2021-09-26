@@ -208,6 +208,8 @@ if test $? -eq 0 ; then
 	MATE=1
 	FOUND_DE=1
 	INSTALL_DBUS=1
+	INSTALL_NM=1
+	INSTALL_NM_GNOME=1
 fi
 
 dpkg -L task-cinnamon-desktop > /dev/null 2>&1
