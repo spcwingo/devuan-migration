@@ -218,6 +218,8 @@ if test $? -eq 0 ; then
 	CINNAMON=1
 	FOUND_DE=1
 	INSTALL_DBUS=1
+	INSTALL_NM=1
+	INSTALL_NM_GNOME=1
 fi
 
 if test $FOUND_DE -eq 0 ; then
@@ -442,6 +444,7 @@ $LIBPLYMOUTH \
 udev \
 libudev1 \
 $SYSTEMD_TIMESYNCD"
+# TODO install an alternative NTP client?
 
 for DEB in $REMOVE_LIST
 do
