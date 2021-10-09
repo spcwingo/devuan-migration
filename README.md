@@ -9,7 +9,7 @@ a) Debian buster to Devuan beowulf
 b) Debian bullseye to Devuan chimaera (alfa)
 
 Supported DE's:
-1) GNOME
+1) GNOME/GNOME FLASHBACK
 2) LXDE
 3) LXQT
 4) XFCE
