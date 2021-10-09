@@ -9,16 +9,21 @@
 # b) Debian bullseye to Devuan chimaera                     #
 #                                                           #
 # Supported DE's:                                           #
-# 1) GNOME                                                  #
+# 1) GNOME/GNOME FLASHBACK                                  #
 # 2) LXDE                                                   #
 # 3) LXQT                                                   #
 # 4) XFCE                                                   #
 # 5) KDE                                                    #
 # 6) MATE                                                   #
 # 7) CINNAMON                                               #
+#                                                           #
+# also SERVER migration is possible but risky. You really   #
+# want to do it manually if you are not sitting in the same #
+# room with the server. You have been warned!               #
 #############################################################
 
 FOUND_DE=0
+SERVER=0
 GNOME=0
 GNOME_FLASHBACK=0
 LXDE=0
@@ -152,6 +157,7 @@ fi
 dpkg -L task-gnome-flashback-desktop > /dev/null 2>&1
 if test $? -eq 0 ; then
 	echo "Detected GNOME FLASHBACK DE"
+	GNOME=1
 	GNOME_FLASHBACK=1
 	FOUND_DE=1
 	INSTALL_DBUS=1
@@ -223,8 +229,9 @@ if test $? -eq 0 ; then
 fi
 
 if test $FOUND_DE -eq 0 ; then
+	SERVER=1
 	echo "No supported Desktop Environment detected!"
-	#echo "Is this a server?"
+	echo "Is this a server?"
 	echo "If you are logged in remotely with SSH be aware"
 	echo "that the network might not work on reboot!"
 	echo "Are you sure you want to continue? [y|n]"
@@ -300,23 +307,8 @@ if test $GNOME -eq 1 ; then
 fi
 
 if test $GNOME_FLASHBACK -eq 1 ; then
-	echo "* Select slim as Display manager when prompted!                               *"
-	echo "* Hit Enter to continue                                                       *"
-	read -r DUMMY
-	echo "Installing task-gnome-desktop"
-	apt install task-gnome-desktop --no-install-recommends -y  > /dev/null 2>&1
-	echo "Installing slim DM"
-	apt install slim -yq
-	# gnome-screensaver is needed because in bullseye screen locking
-	# is builtin in gdm3
-	if test $INSTALL_GNOME_SCREENSAVER -eq 1 ; then
-		echo "Installing gnome-screensaver" 
-		apt install gnome-screensaver -y  > /dev/null 2>&1
-		# add autostart entry for gnome-screensaver
-		ln -s /usr/share/applications/gnome-screensaver.desktop /etc/xdg/autostart/gnome-screensaver.desktop
-	fi
-	# DISABLE GDM3 TO AVOID BLACK SCREEN AT REBOOT - PARANOIA
-	systemctl disable gdm3
+	echo "Installing task-gnome-flashback-desktop"
+	apt install task-gnome-flashback-desktop --no-install-recommends -y  > /dev/null 2>&1
 fi
 
 if test $LXDE -eq 1 ; then
@@ -365,6 +357,26 @@ fi
 
 if test $CINNAMON -eq 1 ; then
 	apt install task-cinnamon-desktop -y
+fi
+
+# WARNING you should do this migration by hand
+# if you are not sitting in the same room of the server
+if test $SERVER -eq 1 ; then
+	dpkg -L task-print-server > /dev/null 2>&1
+	if test $? -eq 0 ; then
+		echo "Installing task-print-server"
+		apt install task-print-server -y
+	fi
+	dpkg -L task-ssh-server > /dev/null 2>&1
+	if test $? -eq 0 ; then
+		echo "Installing task-ssh-server"
+		apt install task-ssh-server -y
+	fi
+	dpkg -L task-web-server > /dev/null 2>&1
+	if test $? -eq 0 ; then
+		echo "Installing task-web-server"
+		apt install task-web-server -y
+	fi
 fi
 
 # DOWNLOAD PACKAGES FOR LATER USE
@@ -532,7 +544,7 @@ INFOTMP=$(mktemp Info-XXXXXXXX.txt)
 echo "*  After reboot remove references to debian $VERSION_CODENAME from /etc/apt/sources.list$PAD*" ; \
 echo "*  and run the stage 2 script in a root shell:                                 *" ; \
 echo "$PWD/migration-stage2.sh" ; \
-if test $LXQT -eq 1 -o $LXDE -eq 1 ; then
+if test $LXQT -eq 1 -o $LXDE -eq 1 -o $SERVER -eq 1 ; then
 	echo "*  Reconfigure your /etc/network/interfaces file to use old-fashion network    *" ; \
 	echo "*  names e.g. eth0 or wlan0 (or add net.ifnames=1 to grub command line),       *" ; \
 	echo "*  you will be prompted to do it now if you like.                              *" ; \
@@ -540,7 +552,7 @@ fi
 if test $LXQT -eq 1; then
 	echo "*  and also check your connman-ui preferences                                  *" ; \
 fi
-if test "x$VERSION_ID" = "x11" -a $LXDE -eq 1; then
+if test "x$VERSION_ID" = "x11" -a $LXDE -eq 1 ; then
 	echo "*  and also check your connman-ui preferences                                  *" ; \
 elif test "x$VERSION_ID" = "x10" -a $LXDE -eq 1 ; then
 	echo "*  and also check and reconfigure your wicd preferences                        *" ; \
@@ -570,9 +582,11 @@ echo "read -r DUMMY" >> $PWD/migration-stage2.sh
 echo "reboot" >> $PWD/migration-stage2.sh
 
 chmod 766 "$PWD/migration-stage2.sh"
+# Same ownership as current running script
+chown --reference="$0" "$PWD/migration-stage2.sh"
 chmod 666 "$PWD/$INFOTMP"
 
-if test $LXQT -eq 1 -o $LXDE -eq 1 ; then
+if test $LXQT -eq 1 -o $LXDE -eq 1 -o $SERVER -eq 1 ; then
 	# WAIT FOR USER TO READ
 	echo "Hit Enter to continue"
 	read -r DUMMY
