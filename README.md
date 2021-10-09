@@ -17,8 +17,10 @@ Supported DE's:
 6) MATE
 7) CINNAMON
 
-also SERVER migration is possible but risky. You really
-want to do it manually if you are not sitting in the same
-room with the server. You have been warned! 
+also SERVER migration is possible but risky.
+
+You really want to do it manually if you are not sitting in the same room with the server. 
+
+You have been warned! 
             
 Use at your own risk. BACKUP YOUR DATA FIRST!!!
