@@ -77,16 +77,16 @@ export PATH=$PATH:/usr/sbin:/sbin
 
 # CHECK FOR ROOT
 ID=$(id -u)
-if test $ID -ne 0 ; then
+if test "$ID" -ne 0 ; then
 	echo "You need root permissions to run this script. Exiting..."
 	exit 1
 fi
 
 # TEST NETWORK AS MIGRATION WILL FAIL IF NOT ONLINE
 NETWORK=$(printf "GET /nm HTTP/1.1\\r\\nHost: network-test.debian.org\\r\\n\\r\\n" | nc -w1 network-test.debian.org 80 | grep -c "NetworkManager is online")
-if test $NETWORK -ne 1 ; then
+if test "$NETWORK" -ne 1 ; then
 	NETWORK=$(printf "GET /ncsi.txt HTTP/1.1\\r\\nHost: www.msftncsi.com\\r\\n\\r\\n" | nc -w1 www.msftncsi.com 80 | grep -c "Microsoft NCSI")
-	if test $NETWORK -ne 1 ; then
+	if test "$NETWORK" -ne 1 ; then
 		echo "Your network seems to be down. "
 		echo "Cannot connect to the Internet. Exiting..."
 		exit 1
@@ -108,7 +108,7 @@ fi
 # ntpsec-ntpdate or sntp -S pool.ntp.org
 # this is less ideal as they have more dependencies.
 # INSTALL NTPDATE IF NEEDED
-NTPDATE=$(which ntpdate-debian)
+NTPDATE=$(command -v ntpdate-debian)
 if test -x "$NTPDATE" ; then
 	echo "ntpdate-debian is already installed...good"
 	# Wrong date and time is one of the causes of failure of apt update
@@ -120,9 +120,10 @@ else
 fi
 echo "Setting date and time with ntpdate-debian"
 ntpdate-debian pool.ntp.org
-
+# Allow time change to propagate
+sleep 5
 # INSTALL WGET IF NEEDED
-WGET=$(which wget)
+WGET=$(command -v wget)
 if test -x "$WGET" ; then
 	echo "wget is already installed...good"
 else
@@ -416,13 +417,12 @@ fi
 
 for DEB in $DOWNLOAD_LIST
 do
-	echo -n "Downloading $DEB..."
-	apt-get download $DEB > /dev/null 2>&1
+	apt-get download "$DEB" > /dev/null 2>&1
 	if test $? -ne 0 ; then
-		echo "failed, exiting..."
+		echo "Downloading $DEB...failed, exiting..."
 		exit 1
 	fi
-	echo "done"
+	echo "Downloading $DEB...done"
 done
 
 # INSTALL DEVUAN NETWORK-MANAGER
@@ -461,12 +461,12 @@ $SYSTEMD_TIMESYNCD"
 for DEB in $REMOVE_LIST
 do
 	echo "Removing $DEB"
-	dpkg --purge --force-all $DEB > /dev/null 2>&1
+	dpkg --purge --force-all "$DEB" > /dev/null 2>&1
 done
 
 # DETECT LIBSYSTEMD AND SAVE A COPY TO KEEP APT and SYSTEMCTL HAPPY
 LIBSYSTEMD=$(dpkg -L libsystemd0 | grep ".so.0.")
-echo "Saving a copy of "$LIBSYSTEMD"" 
+echo "Saving a copy of '$LIBSYSTEMD'" 
 cp "$LIBSYSTEMD" "$LIBSYSTEMD".bak
 
 
@@ -507,7 +507,7 @@ fi
 for DEBNAME in $DEVUAN_LIST
 do
 	echo "Installing $DEBNAME"
-	dpkg -i --force-all ./$DEBNAME*.deb > /dev/null 2>&1
+	dpkg -i --force-all ./"$DEBNAME"*.deb > /dev/null 2>&1
 done
 
 # CLEANUP
@@ -525,15 +525,14 @@ fi
 for DEBNAME in $CLEANUP_LIST
 do
 	echo "Deleting downloaded package: $DEBNAME"
-	rm -f $DEBNAME*.deb
+	rm -f "$DEBNAME"*.deb
 done
 
 # CHECK FOR INITTAB AND INSTALL IF MISSING
-echo -n "Checking for existence of /etc/inittab: " 
 if test -f /etc/inittab ; then
-	echo "found"
+	echo "Checking for existence of /etc/inittab: found"
 else
-	echo "not found"
+	echo "Checking for existence of /etc/inittab: not found"
 	echo "Copying /usr/share/sysvinit/inittab to /etc/inittab"
 	cp /usr/share/sysvinit/inittab /etc/inittab
 fi
@@ -560,26 +559,27 @@ fi
 echo "********************************************************************************" ; } | tee "$PWD/$INFOTMP"
 echo "You can find these instructions in the file: $PWD/$INFOTMP"
 
-echo "#!/bin/sh" > $PWD/migration-stage2.sh
-echo "echo \"Setting PATH=$PATH:/usr/sbin:/sbin\"" >> $PWD/migration-stage2.sh
-echo "export PATH=\$PATH:/usr/sbin:/sbin" >> $PWD/migration-stage2.sh
-echo "echo \"Removing saved copy of $LIBSYSTEMD\"" >> $PWD/migration-stage2.sh
-echo "rm -f $LIBSYSTEMD" >>  $PWD/migration-stage2.sh
-echo "dpkg --purge --force-all systemd" >> $PWD/migration-stage2.sh
-echo "apt install --reinstall elogind" >> $PWD/migration-stage2.sh
-echo "echo \"Setting date and time with ntpdate-debian\"" >> $PWD/migration-stage2.sh
-echo "ntpdate-debian pool.ntp.org" >> $PWD/migration-stage2.sh
-echo "apt update" >> $PWD/migration-stage2.sh
+{ echo "#!/bin/sh"; \
+echo "echo \"Setting PATH=$PATH:/usr/sbin:/sbin\""; \
+echo "export PATH=\$PATH:/usr/sbin:/sbin"; \
+echo "echo \"Removing saved copy of $LIBSYSTEMD\"" ; \
+echo "rm -f $LIBSYSTEMD"; \
+echo "dpkg --purge --force-all systemd"; \
+echo "apt install --reinstall elogind"; \
+echo "echo \"Setting date and time with ntpdate-debian\""; \
+echo "ntpdate-debian pool.ntp.org"; \
+echo "sleep 5"; \
+echo "apt update"; \
 # TODO add -y here?
-echo "apt upgrade" >> $PWD/migration-stage2.sh
-echo "apt dist-upgrade" >> $PWD/migration-stage2.sh
+echo "apt upgrade"; \
+echo "apt dist-upgrade"; \
 # Don't run apt autoremove --purge or we risk deleting some conf files
 # from packages we erroneously removed 
-echo "apt autoremove" >> $PWD/migration-stage2.sh
-echo "apt remove ntpdate" >> $PWD/migration-stage2.sh
-echo "echo \"Hit Enter to reboot\"" >> $PWD/migration-stage2.sh
-echo "read -r DUMMY" >> $PWD/migration-stage2.sh
-echo "reboot" >> $PWD/migration-stage2.sh
+echo "apt autoremove"; \
+echo "apt remove ntpdate"; \
+echo "echo \"Hit Enter to reboot\""; \
+echo "read -r DUMMY"; \
+echo "reboot"; } > "$PWD"/migration-stage2.sh
 
 chmod 766 "$PWD/migration-stage2.sh"
 # Same ownership as current running script
