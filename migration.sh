@@ -333,8 +333,13 @@ if test $GNOME -eq 1 ; then
 	echo "* Select slim as Display manager when prompted!                               *"
 	echo "* Hit Enter to continue                                                       *"
 	read -r DUMMY
-	echo "Installing task-gnome-desktop"
-	apt install task-gnome-desktop --no-install-recommends -y  > /dev/null 2>&1
+	if test $GNOME_FLASHBACK -eq 1 ; then
+		echo "Installing task-gnome-flashback-desktop"
+		apt install task-gnome-flashback-desktop --no-install-recommends -y  > /dev/null 2>&1
+	else
+		echo "Installing task-gnome-desktop"
+		apt install task-gnome-desktop --no-install-recommends -y  > /dev/null 2>&1
+	fi
 	echo "Installing slim DM"
 	apt install slim -yq
 	# gnome-screensaver is needed because in bullseye screen locking
@@ -347,11 +352,6 @@ if test $GNOME -eq 1 ; then
 	fi
 	# DISABLE GDM3 TO AVOID BLACK SCREEN AT REBOOT - PARANOIA
 	systemctl disable gdm3
-fi
-
-if test $GNOME_FLASHBACK -eq 1 ; then
-	echo "Installing task-gnome-flashback-desktop"
-	apt install task-gnome-flashback-desktop --no-install-recommends -y  > /dev/null 2>&1
 fi
 
 if test $LXDE -eq 1 ; then
@@ -443,7 +443,13 @@ fi
 
 if test $INSTALL_DBUS -eq 1 ; then
 	if test "x$VERSION_ID" = "x12" ; then
-		DOWNLOAD_LIST="$DOWNLOAD_LIST dbus-session-bus-common dbus-bin dbus-system-bus-common dbus-daemon dbus  dbus-x11 libdbus-1-3"
+		DOWNLOAD_LIST="$DOWNLOAD_LIST dbus-session-bus-common \
+									dbus-bin \
+									dbus-system-bus-common \
+									dbus-daemon \
+									dbus  \
+									dbus-x11 \
+									libdbus-1-3"
 	else
 		DOWNLOAD_LIST="$DOWNLOAD_LIST dbus  dbus-x11 libdbus-1-3"
 	fi
@@ -530,6 +536,7 @@ dpkg --purge --force-all systemd-sysv > /dev/null 2>&1
 #fi
 if test ! -f "$LIBSYSTEMD" ; then
 # RESTORE LIBSYSTEMD
+	echo "Restore a temporary copy of $LIBSYSTEMD to keep apt and systemctl working"
 	cp "$LIBSYSTEMD".bak "$LIBSYSTEMD"
 fi
 
@@ -550,7 +557,13 @@ init"
 
 if test "x$VERSION_ID" = "x12" ; then
 	if test $INSTALL_DBUS -eq 1 ; then
-		DEVUAN_LIST="$DEVUAN_LIST dbus-session-bus-common dbus-bin dbus-system-bus-common dbus-daemon dbus  dbus-x11 libdbus"
+		DEVUAN_LIST="$DEVUAN_LIST dbus-session-bus-common \
+								dbus-bin \
+								dbus-system-bus-common \
+								dbus-daemon \
+								dbus  \
+								dbus-x11 \
+								libdbus"
 	fi
 	DEVUAN_LIST="$DEVUAN_LIST libelogind-compat chrony"
 else
