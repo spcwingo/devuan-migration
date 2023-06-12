@@ -1,12 +1,13 @@
 #!/bin/sh
 #############################################################
-# Debian to Devuan Migrator v.1.9-alfa for desktops         #
+# Debian to Devuan Migrator v.1.10-alfa for desktops        #
 #                                                           #
-# farmatito (c) 2021 <farmatito@tiscali.it> GPLv2           #
+# farmatito (c) 2021 - 2023 <farmatito@tiscali.it> GPLv2    #
 # Script to migrate a standard debian install to devuan     #
 # Supported OS versions:                                    #
 # a) Debian buster to Devuan beowulf                        #
 # b) Debian bullseye to Devuan chimaera                     #
+# c) Debian bookworm to devuan daedalus (alpha)             #
 #                                                           #
 # Supported DE's:                                           #
 # 1) GNOME/GNOME FLASHBACK                                  #
@@ -39,6 +40,7 @@ INSTALL_NM_GNOME=0
 INSTALL_NM_KDE=0
 _CONTRIB=""
 _NONFREE=""
+_FIRMWARENONFREE=""
 
 . /etc/os-release
 
@@ -49,17 +51,40 @@ if test "x$VERSION_ID" = "x10" ; then
 	LIBPLYMOUTH="libplymouth4"
 	IIO_SENSORS_PROXY="iio-sensor-proxy"
 	SYSTEMD_TIMESYNCD=""
+	LIBSYSTEMD_SHARED=""
 	INSTALL_DEBIAN_PULSEAUDIO_CONFIG_OVERRIDE=1
 	INSTALL_GNOME_SCREENSAVER=0
 	PAD=" "
+	NTPDATE=0
+	WGET=0
+	ORPHAN_SYSVINIT_SCRIPTS=0
 elif test "x$VERSION_ID" = "x11" ; then
 	echo "Detected: Debian $VERSION"
 	DEVUAN_CODENAME="chimaera"
 	LIBPLYMOUTH="libplymouth5"
 	IIO_SENSORS_PROXY=""
 	SYSTEMD_TIMESYNCD="systemd-timesyncd"
+	LIBSYSTEMD_SHARED=""
 	INSTALL_DEBIAN_PULSEAUDIO_CONFIG_OVERRIDE=0
 	PAD=""
+	NTPDATE=0
+	WGET=0
+	ORPHAN_SYSVINIT_SCRIPTS=1
+	INSTALL_GNOME_SCREENSAVER=1
+elif test "x$VERSION_ID" = "x12" ; then
+	echo "Detected: Debian $VERSION"
+	DEVUAN_CODENAME="daedalus"
+	LIBPLYMOUTH="libplymouth5"
+	IIO_SENSORS_PROXY=""
+	SYSTEMD_TIMESYNCD="systemd-timesyncd"
+	#SYSTEMD_RESOLVED="systemd-resolved"
+	LIBSYSTEMD_SHARED="libsystemd-shared"
+	INSTALL_DEBIAN_PULSEAUDIO_CONFIG_OVERRIDE=0
+	PAD=""
+	NTPDATE=0
+	WGET=0
+	ORPHAN_SYSVINIT_SCRIPTS=1
+	INSTALL_GNOME_SCREENSAVER=1
 else
 	echo "Unsupported Debian Version: $VERSION"
 	echo "Exiting..."
@@ -70,10 +95,10 @@ fi
 # TODO test if all needed programs are there (Paranoia)
 
 # CURRENT DEVUAN KEYRING PACKAGE
-DEVUAN_KEYRING="devuan-keyring_2017.10.03_all.deb"
+DEVUAN_KEYRING="devuan-keyring_2023.05.28_all.deb"
 
 # SET PATH
-export PATH=$PATH:/usr/sbin:/sbin
+export PATH="/bin:/usr/bin:/sbin:/usr/sbin"
 
 # CHECK FOR ROOT
 ID=$(id -u)
@@ -108,28 +133,34 @@ fi
 # ntpsec-ntpdate or sntp -S pool.ntp.org
 # this is less ideal as they have more dependencies.
 # INSTALL NTPDATE IF NEEDED
-NTPDATE=$(command -v ntpdate-debian)
-if test -x "$NTPDATE" ; then
+OUT=$(command -v ntpdate-debian)
+if test -x "$OUT" ; then
 	echo "ntpdate-debian is already installed...good"
 	# Wrong date and time is one of the causes of failure of apt update
 	# and subsequent devuan deb packages download which breaks
 	# the migration process, so we ensure that date and time are set correctly
 else
-	echo "Installing ntpdate-debian"
-	apt install ntpdate > /dev/null 2>&1
+	# in bookworm this takes more time
+	echo "Installing ntpdate-debian please wait..."
+	apt install -y ntpdate > /dev/null 2>&1
+	NTPDATE=1
 fi
+OUT=""
+
 echo "Setting date and time with ntpdate-debian"
 ntpdate-debian pool.ntp.org
 # Allow time change to propagate
 sleep 5
 # INSTALL WGET IF NEEDED
-WGET=$(command -v wget)
-if test -x "$WGET" ; then
+OUT=$(command -v wget)
+if test -x "$OUT" ; then
 	echo "wget is already installed...good"
 else
 	echo "Installing wget"
-	apt install wget > /dev/null 2>&1
+	apt install -y wget > /dev/null 2>&1
+	WGET=1
 fi
+OUT=""
 
 # DOWNLOAD DEVUAN KEYRING AND IMPLICIT TEST FOR NETWORK
 echo "Downloading Devuan Keyring: $DEVUAN_KEYRING"
@@ -149,9 +180,12 @@ if test $? -eq 0 ; then
 	INSTALL_DBUS=1
 	INSTALL_NM=1
 	INSTALL_NM_GNOME=1
-	if test "x$VERSION_ID" = "x11" ; then
-		INSTALL_GNOME_SCREENSAVER=1
-	fi
+#	if test "x$VERSION_ID" = "x11" ; then
+#		INSTALL_GNOME_SCREENSAVER=1
+#	fi
+#	if test "x$VERSION_ID" = "x12" ; then
+#		INSTALL_GNOME_SCREENSAVER=1
+#	fi
 	# USES GDM3 but is problematic install slim instead
 fi
 
@@ -164,7 +198,12 @@ if test $? -eq 0 ; then
 	INSTALL_DBUS=1
 	INSTALL_NM=1
 	INSTALL_NM_GNOME=1
-	INSTALL_GNOME_SCREENSAVER=1
+#	if test "x$VERSION_ID" = "x11" ; then
+#		INSTALL_GNOME_SCREENSAVER=1
+#	fi
+#	if test "x$VERSION_ID" = "x12" ; then
+#		INSTALL_GNOME_SCREENSAVER=1
+#	fi
 	# USES GDM3 but is problematic install slim instead
 fi
 
@@ -256,16 +295,19 @@ read -r ANS
 if test "x$ANS" = "xy" -o "x$ANS" = "xY"; then
 	_NONFREE=" non-free"
 fi
-
+# in bookworm non-free-firmware is enabled by default
+if test "x$VERSION_ID" = "x12" ; then
+	_FIRMWARENONFREE=" non-free-firmware"
+fi
 # ADD DEVUAN REPOS
 # TODO use mktemp /etc/apt/sources.list.d/XXXXXXXXX here and
 # only add to sources.list if migration is successful?
 # Cleanup in case of failure would be easier this way.
 # TODO add also deb-src repos?
 { echo ""; \
-  echo "deb http://deb.devuan.org/merged $DEVUAN_CODENAME main$_CONTRIB$_NONFREE"; \
-  echo "deb http://deb.devuan.org/merged $DEVUAN_CODENAME-updates main$_CONTRIB$_NONFREE"; \
-  echo "deb http://deb.devuan.org/merged $DEVUAN_CODENAME-security main$_CONTRIB$_NONFREE"; } >> /etc/apt/sources.list
+  echo "deb http://deb.devuan.org/merged $DEVUAN_CODENAME main$_CONTRIB$_NONFREE$_FIRMWARENONFREE"; \
+  echo "deb http://deb.devuan.org/merged $DEVUAN_CODENAME-updates main$_CONTRIB$_NONFREE$_FIRMWARENONFREE"; \
+  echo "deb http://deb.devuan.org/merged $DEVUAN_CODENAME-security main$_CONTRIB$_NONFREE$_FIRMWARENONFREE"; } >> /etc/apt/sources.list
 
 # PIN PREFERENCE FOR DEVUAN PACKGES
 # TODO use mktemp /etc/apt/preferences.d/XXXXXXXXX ?
@@ -283,7 +325,7 @@ dpkg -i "$DEVUAN_KEYRING" > /dev/null 2>&1
 rm -f "$DEVUAN_KEYRING"
 
 # UPDATE
-echo "Update repos"
+echo "Updating repositories"
 apt update > /dev/null 2>&1
 
 # INSTALL DEVUAN PACKAGES TO INIT MIGRATION
@@ -395,8 +437,16 @@ startpar \
 eudev \
 libeudev1"
 
+if test "x$VERSION_ID" = "x12" ; then
+	DOWNLOAD_LIST="$DOWNLOAD_LIST libelogind-compat chrony"
+fi
+
 if test $INSTALL_DBUS -eq 1 ; then
-	DOWNLOAD_LIST="$DOWNLOAD_LIST dbus  dbus-x11 libdbus-1-3"
+	if test "x$VERSION_ID" = "x12" ; then
+		DOWNLOAD_LIST="$DOWNLOAD_LIST dbus-session-bus-common dbus-bin dbus-system-bus-common dbus-daemon dbus  dbus-x11 libdbus-1-3"
+	else
+		DOWNLOAD_LIST="$DOWNLOAD_LIST dbus  dbus-x11 libdbus-1-3"
+	fi
 fi
 
 if test $INSTALL_NM -eq 1 ; then
@@ -439,7 +489,7 @@ fi
 if test $INSTALL_NM -eq 1 ; then
 	echo "Installing libnm0" 
 	dpkg -i --force-all ./libnm0*.deb > /dev/null 2>&1 
-		echo "Installing network-manager"
+	echo "Installing network-manager"
 	dpkg -i --force-all ./network-manager_*.deb > /dev/null 2>&1
 fi
 
@@ -456,7 +506,6 @@ $LIBPLYMOUTH \
 udev \
 libudev1 \
 $SYSTEMD_TIMESYNCD"
-# TODO install an alternative NTP client?
 
 for DEB in $REMOVE_LIST
 do
@@ -475,10 +524,14 @@ echo "Removing systemd-sysv"
 dpkg --purge --force-all systemd-sysv > /dev/null 2>&1
 # Don't remove it here we need it to reboot the box
 #dpkg --purge --force-all systemd
-echo "Removing libsystemd0"
-dpkg --purge --force-all libsystemd0 > /dev/null 2>&1
+#if test "x$VERSION_ID" != "x12" ; then
+	echo "Removing libsystemd0"
+	dpkg --purge --force-all libsystemd0 > /dev/null 2>&1
+#fi
+if test ! -f "$LIBSYSTEMD" ; then
 # RESTORE LIBSYSTEMD
-cp "$LIBSYSTEMD".bak "$LIBSYSTEMD"
+	cp "$LIBSYSTEMD".bak "$LIBSYSTEMD"
+fi
 
 # ORDER MATTERS!
 DEVUAN_LIST="\
@@ -495,10 +548,14 @@ initscripts \
 sysvinit-core \
 init"
 
-if test $INSTALL_DBUS -eq 1 ; then
+if test "x$VERSION_ID" = "x12" ; then
+	if test $INSTALL_DBUS -eq 1 ; then
+		DEVUAN_LIST="$DEVUAN_LIST dbus-session-bus-common dbus-bin dbus-system-bus-common dbus-daemon dbus  dbus-x11 libdbus"
+	fi
+	DEVUAN_LIST="$DEVUAN_LIST libelogind-compat chrony"
+else
 	DEVUAN_LIST="$DEVUAN_LIST dbus dbus-x11 libdbus"
 fi
-
 if test $INSTALL_DEBIAN_PULSEAUDIO_CONFIG_OVERRIDE -eq 1 ; then
 	DEVUAN_LIST="$DEVUAN_LIST debian-pulseaudio-config-override"
 fi
@@ -562,9 +619,15 @@ echo "You can find these instructions in the file: $PWD/$INFOTMP"
 { echo "#!/bin/sh"; \
 echo "echo \"Setting PATH=$PATH:/usr/sbin:/sbin\""; \
 echo "export PATH=\$PATH:/usr/sbin:/sbin"; \
-echo "echo \"Removing saved copy of $LIBSYSTEMD\"" ; \
-echo "rm -f $LIBSYSTEMD"; \
+if test -f "$LIBSYSTEMD".bak ; then
+	echo "echo \"Removing saved copy of $LIBSYSTEMD\"" ; \
+	echo "rm -f $LIBSYSTEMD"; \
+	echo "rm -f $LIBSYSTEMD".bak ; \
+fi
 echo "dpkg --purge --force-all systemd"; \
+if test -n "LIBSYSTEMD_SHARED" ; then
+	echo "dpkg --purge --force-all libsystemd-shared" ; \
+fi
 echo "apt install --reinstall elogind"; \
 echo "echo \"Setting date and time with ntpdate-debian\""; \
 echo "ntpdate-debian pool.ntp.org"; \
@@ -573,10 +636,22 @@ echo "apt update"; \
 # TODO add -y here?
 echo "apt upgrade"; \
 echo "apt dist-upgrade"; \
+# remove ntpdate first so sucked in dependencies are removed by autoremove
+if test $NTPDATE -eq 1 ; then
+	echo "apt remove -y ntpdate"; \
+fi
+if test $WGET -eq 1 ; then
+	echo "apt remove -y wget"; \
+fi
 # Don't run apt autoremove --purge or we risk deleting some conf files
 # from packages we erroneously removed 
 echo "apt autoremove"; \
-echo "apt remove ntpdate"; \
+if test $ORPHAN_SYSVINIT_SCRIPTS -eq 1 ; then
+	echo "apt install orphan-sysvinit-scripts"; \
+fi
+if test "x$VERSION_ID" != "x12" ; then
+	echo "apt install rsyslog"; \
+fi
 echo "echo \"Hit Enter to reboot\""; \
 echo "read -r DUMMY"; \
 echo "reboot"; } > "$PWD"/migration-stage2.sh
@@ -600,7 +675,7 @@ if test $LXQT -eq 1 -o $LXDE -eq 1 -o $SERVER -eq 1 ; then
 fi
 
 # DONE
-echo "You can reboot now" 
+echo "You can reboot now"
 
 # CLEANUP
 rm -f /etc/apt/preferences.d/"$DEVUAN_CODENAME"
