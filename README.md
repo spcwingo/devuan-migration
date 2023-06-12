@@ -1,4 +1,4 @@
-# migration
+farmatito (c) 2021 - 2023 <farmatito@tiscali.it> GPLv2
 
 Script to migrate a standard Debian install to Devuan.
 
@@ -6,7 +6,9 @@ Supported OS versions:
 
 a) Debian buster to Devuan beowulf
 
-b) Debian bullseye to Devuan chimaera (alfa)
+b) Debian bullseye to Devuan chimaera
+
+c) Debian bookworm to devuan daedalus (alpha) 
 
 Supported DE's:
 1) GNOME/GNOME FLASHBACK
