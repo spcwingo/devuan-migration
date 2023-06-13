@@ -8,7 +8,7 @@ a) Debian buster to Devuan beowulf
 
 b) Debian bullseye to Devuan chimaera
 
-c) Debian bookworm to devuan daedalus (alpha) 
+c) Debian bookworm to Devuan daedalus (alpha) 
 
 Supported DE's:
 1) GNOME/GNOME FLASHBACK
