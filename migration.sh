@@ -437,8 +437,12 @@ startpar \
 eudev \
 libeudev1"
 
+if test "x$VERSION_ID" = "x11" ; then
+	DOWNLOAD_LIST="$DOWNLOAD_LIST orphan-sysvinit-scripts chrony"
+fi
+
 if test "x$VERSION_ID" = "x12" ; then
-	DOWNLOAD_LIST="$DOWNLOAD_LIST libelogind-compat chrony"
+	DOWNLOAD_LIST="$DOWNLOAD_LIST libelogind-compat orphan-sysvinit-scripts chrony"
 fi
 
 if test $INSTALL_DBUS -eq 1 ; then
@@ -630,8 +634,8 @@ echo "**************************************************************************
 echo "You can find these instructions in the file: $PWD/$INFOTMP"
 
 { echo "#!/bin/sh"; \
-echo "echo \"Setting PATH=$PATH:/usr/sbin:/sbin\""; \
-echo "export PATH=\$PATH:/usr/sbin:/sbin"; \
+echo "echo \"Setting PATH=/bin:/usr/bin:/sbin:/usr/sbin\""; \
+echo "export PATH=/bin:/usr/bin:/sbin:/usr/sbin"; \
 if test -f "$LIBSYSTEMD".bak ; then
 	echo "echo \"Removing saved copy of $LIBSYSTEMD\"" ; \
 	echo "rm -f $LIBSYSTEMD"; \
@@ -659,12 +663,10 @@ fi
 # Don't run apt autoremove --purge or we risk deleting some conf files
 # from packages we erroneously removed 
 echo "apt autoremove"; \
-if test $ORPHAN_SYSVINIT_SCRIPTS -eq 1 ; then
-	echo "apt install orphan-sysvinit-scripts"; \
-fi
-if test "x$VERSION_ID" != "x12" ; then
-	echo "apt install rsyslog"; \
-fi
+# At this stage journalctl doesn't work anymore
+# make sure we can get the logs if needed
+# if it is already installed apt will tell us
+echo "apt install rsyslog"; \
 echo "echo \"Hit Enter to reboot\""; \
 echo "read -r DUMMY"; \
 echo "reboot"; } > "$PWD"/migration-stage2.sh
