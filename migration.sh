@@ -213,7 +213,7 @@ if test $? -eq 0 ; then
 	LXDE=1
 	FOUND_DE=1
 	INSTALL_DBUS=1
-	# USES CONNMAN in debian 11
+	# USES CONNMAN in debian 11 and 12
 	# USES WICD in debian 10
 fi
 
