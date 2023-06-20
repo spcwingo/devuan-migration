@@ -57,7 +57,8 @@ if test "x$VERSION_ID" = "x10" ; then
 	PAD=" "
 	NTPDATE=0
 	WGET=0
-	ORPHAN_SYSVINIT_SCRIPTS=0
+	#ORPHAN_SYSVINIT_SCRIPTS=0
+	USE_SDDM=0
 elif test "x$VERSION_ID" = "x11" ; then
 	echo "Detected: Debian $VERSION"
 	DEVUAN_CODENAME="chimaera"
@@ -69,8 +70,9 @@ elif test "x$VERSION_ID" = "x11" ; then
 	PAD=""
 	NTPDATE=0
 	WGET=0
-	ORPHAN_SYSVINIT_SCRIPTS=1
+	#ORPHAN_SYSVINIT_SCRIPTS=1
 	INSTALL_GNOME_SCREENSAVER=1
+	USE_SDDM=0
 elif test "x$VERSION_ID" = "x12" ; then
 	echo "Detected: Debian $VERSION"
 	DEVUAN_CODENAME="daedalus"
@@ -83,8 +85,9 @@ elif test "x$VERSION_ID" = "x12" ; then
 	PAD=""
 	NTPDATE=0
 	WGET=0
-	ORPHAN_SYSVINIT_SCRIPTS=1
+	#ORPHAN_SYSVINIT_SCRIPTS=1
 	INSTALL_GNOME_SCREENSAVER=1
+	USE_SDDM=1
 else
 	echo "Unsupported Debian Version: $VERSION"
 	echo "Exiting..."
@@ -223,8 +226,9 @@ if test $? -eq 0 ; then
 	LXQT=1
 	FOUND_DE=1
 	INSTALL_DBUS=1
-	# USES CONNMAN in debian 11 and debian 10
-	# USES SDDM but is problematic install slim instead
+	# USES CONNMAN in debian 10, debian 11 and debian 12
+	# USES SDDM but is problematic install slim instead in debian 10, debian 11
+	# SDDM works in debian 12
 fi
 
 dpkg -L task-xfce-desktop > /dev/null 2>&1
@@ -363,13 +367,15 @@ fi
 if test $LXQT -eq 1 ; then
 	echo "Installing task-lxqt-desktop"
 	apt install task-lxqt-desktop --no-install-recommends -y > /dev/null 2>&1
-	echo "* Select slim as Display manager when prompted!                               *"
-	echo "* Hit Enter to continue                                                       *"
-	read -r DUMMY
-	echo "Installing slim DM"
-	apt install slim -yq
-	# PARANOIA
-	systemctl disable sddm
+	if test $USE_SDDM = 0 ; then
+		echo "* Select slim as Display manager when prompted!                               *"
+		echo "* Hit Enter to continue                                                       *"
+		read -r DUMMY
+		echo "Installing slim DM"
+		apt install slim -yq
+		# PARANOIA
+		systemctl disable sddm
+	fi
 fi
 
 if test $XFCE -eq 1 ; then
@@ -623,7 +629,9 @@ if test $LXQT -eq 1 -o $LXDE -eq 1 -o $SERVER -eq 1 ; then
 	echo "*  you will be prompted to do it now if you like.                              *" ; \
 fi
 if test $LXQT -eq 1; then
-	echo "*  and also check your connman-ui preferences                                  *" ; \
+	if test "x$VERSION_ID" = "x10" -o "x$VERSION_ID" = "x11" ; then
+		echo "*  and also check your connman-ui preferences                                  *" ; \
+	fi
 fi
 if test "x$VERSION_ID" = "x11" -a $LXDE -eq 1 ; then
 	echo "*  and also check your connman-ui preferences                                  *" ; \
@@ -642,10 +650,14 @@ if test -f "$LIBSYSTEMD".bak ; then
 	echo "rm -f $LIBSYSTEMD".bak ; \
 fi
 echo "dpkg --purge --force-all systemd"; \
-if test -n "LIBSYSTEMD_SHARED" ; then
+if test -n "$LIBSYSTEMD_SHARED" ; then
 	echo "dpkg --purge --force-all libsystemd-shared" ; \
 fi
-echo "apt install --reinstall elogind"; \
+# elogind reinstalled for PARANOIA, don't do it if we USE_SDDM
+# to avoid black screen (TODO check if this works also for gdm3)
+if test $USE_SDDM = 0 ; then
+	echo "apt install --reinstall elogind"; \
+fi
 echo "echo \"Setting date and time with ntpdate-debian\""; \
 echo "ntpdate-debian pool.ntp.org"; \
 echo "sleep 5"; \
