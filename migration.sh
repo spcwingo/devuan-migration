@@ -58,7 +58,7 @@ if test "x$VERSION_ID" = "x10" ; then
 	NTPDATE=0
 	WGET=0
 	#ORPHAN_SYSVINIT_SCRIPTS=0
-	USE_SDDM=0
+	#USE_SDDM=0
 elif test "x$VERSION_ID" = "x11" ; then
 	echo "Detected: Debian $VERSION"
 	DEVUAN_CODENAME="chimaera"
@@ -72,7 +72,7 @@ elif test "x$VERSION_ID" = "x11" ; then
 	WGET=0
 	#ORPHAN_SYSVINIT_SCRIPTS=1
 	INSTALL_GNOME_SCREENSAVER=1
-	USE_SDDM=0
+	#USE_SDDM=0
 elif test "x$VERSION_ID" = "x12" ; then
 	echo "Detected: Debian $VERSION"
 	DEVUAN_CODENAME="daedalus"
@@ -87,7 +87,7 @@ elif test "x$VERSION_ID" = "x12" ; then
 	WGET=0
 	#ORPHAN_SYSVINIT_SCRIPTS=1
 	INSTALL_GNOME_SCREENSAVER=1
-	USE_SDDM=1
+	#USE_SDDM=1
 else
 	echo "Unsupported Debian Version: $VERSION"
 	echo "Exiting..."
@@ -227,8 +227,7 @@ if test $? -eq 0 ; then
 	FOUND_DE=1
 	INSTALL_DBUS=1
 	# USES CONNMAN in debian 10, debian 11 and debian 12
-	# USES SDDM but is problematic install slim instead in debian 10, debian 11
-	# SDDM works in debian 12
+	# USES SDDM but is problematic install slim instead
 fi
 
 dpkg -L task-xfce-desktop > /dev/null 2>&1
@@ -367,15 +366,13 @@ fi
 if test $LXQT -eq 1 ; then
 	echo "Installing task-lxqt-desktop"
 	apt install task-lxqt-desktop --no-install-recommends -y > /dev/null 2>&1
-	if test $USE_SDDM = 0 ; then
-		echo "* Select slim as Display manager when prompted!                               *"
-		echo "* Hit Enter to continue                                                       *"
-		read -r DUMMY
-		echo "Installing slim DM"
-		apt install slim -yq
-		# PARANOIA
-		systemctl disable sddm
-	fi
+	echo "* Select slim as Display manager when prompted!                               *"
+	echo "* Hit Enter to continue                                                       *"
+	read -r DUMMY
+	echo "Installing slim DM"
+	apt install slim -yq
+	# PARANOIA
+	systemctl disable sddm
 fi
 
 if test $XFCE -eq 1 ; then
@@ -441,7 +438,8 @@ sysv-rc \
 insserv \
 startpar \
 eudev \
-libeudev1"
+libeudev1 \
+devuan-baseconf"
 
 if test "x$VERSION_ID" = "x11" ; then
 	DOWNLOAD_LIST="$DOWNLOAD_LIST orphan-sysvinit-scripts chrony"
@@ -653,11 +651,8 @@ echo "dpkg --purge --force-all systemd"; \
 if test -n "$LIBSYSTEMD_SHARED" ; then
 	echo "dpkg --purge --force-all libsystemd-shared" ; \
 fi
-# elogind reinstalled for PARANOIA, don't do it if we USE_SDDM
-# to avoid black screen (TODO check if this works also for gdm3)
-if test $USE_SDDM = 0 ; then
-	echo "apt install --reinstall elogind"; \
-fi
+# elogind reinstalled for PARANOIA
+echo "apt install --reinstall elogind"; \
 echo "echo \"Setting date and time with ntpdate-debian\""; \
 echo "ntpdate-debian pool.ntp.org"; \
 echo "sleep 5"; \
@@ -679,6 +674,10 @@ echo "apt autoremove"; \
 # make sure we can get the logs if needed
 # if it is already installed apt will tell us
 echo "apt install rsyslog"; \
+if test "x$VERSION_ID" = "x12" -a $LXQT -eq 1 ; then
+	# in LXQT and debian 12 the devuan default wallpaper is not set correctly, fix it
+	echo "pcmanfm-qt --set-wallapaper=/usr/share/images/desktop-base/desktop-background --wallpaper-mode=FIT"; \
+fi
 echo "echo \"Hit Enter to reboot\""; \
 echo "read -r DUMMY"; \
 echo "reboot"; } > "$PWD"/migration-stage2.sh
