@@ -438,8 +438,7 @@ sysv-rc \
 insserv \
 startpar \
 eudev \
-libeudev1 \
-devuan-baseconf"
+libeudev1"
 
 if test "x$VERSION_ID" = "x11" ; then
 	DOWNLOAD_LIST="$DOWNLOAD_LIST orphan-sysvinit-scripts chrony"
