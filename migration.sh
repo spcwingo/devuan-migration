@@ -440,6 +440,9 @@ startpar \
 eudev \
 libeudev1"
 
+# install ORPHAN_SYSVINIT_SCRIPTS before any other services
+# that were already silently de-sysvinitized so that there is a chance
+# they still start and stop correctly (e.g. rsyslog)
 if test "x$VERSION_ID" = "x11" ; then
 	DOWNLOAD_LIST="$DOWNLOAD_LIST orphan-sysvinit-scripts chrony"
 fi
@@ -673,6 +676,9 @@ echo "apt autoremove"; \
 # make sure we can get the logs if needed
 # if it is already installed apt will tell us
 echo "apt install rsyslog"; \
+echo "apt install bootlogd"; \
+# to silence a warning with debian 12
+# echo "apt install geoclue-2.0" ; \
 if test "x$VERSION_ID" = "x12" -a $LXQT -eq 1 ; then
 	# in LXQT and debian 12 the devuan default wallpaper is not set correctly, fix it
 	echo "pcmanfm-qt --set-wallapaper=/usr/share/images/desktop-base/desktop-background --wallpaper-mode=FIT"; \
