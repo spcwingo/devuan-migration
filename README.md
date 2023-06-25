@@ -26,3 +26,7 @@ You really want to do it manually if you are not sitting in the same room with t
 You have been warned! 
             
 Use at your own risk. BACKUP YOUR DATA FIRST!!!
+
+HOW IT WORKS:
+
+Download the script to your box, make it executable and run it as root following the prompts.
