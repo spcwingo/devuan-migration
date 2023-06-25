@@ -19,7 +19,7 @@ Supported DE's:
 6) MATE
 7) CINNAMON
 
-also SERVER migration is possible but risky.
+SERVER migration is possible but NOT supported.
 
 You really want to do it manually if you are not sitting in the same room with the server. 
 
