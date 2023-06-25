@@ -52,6 +52,7 @@ if test "x$VERSION_ID" = "x10" ; then
 	IIO_SENSORS_PROXY="iio-sensor-proxy"
 	SYSTEMD_TIMESYNCD=""
 	LIBSYSTEMD_SHARED=""
+	SYSTEMD_COREDUMP=""
 	INSTALL_DEBIAN_PULSEAUDIO_CONFIG_OVERRIDE=1
 	INSTALL_GNOME_SCREENSAVER=0
 	PAD=" "
@@ -66,6 +67,7 @@ elif test "x$VERSION_ID" = "x11" ; then
 	IIO_SENSORS_PROXY=""
 	SYSTEMD_TIMESYNCD="systemd-timesyncd"
 	LIBSYSTEMD_SHARED=""
+	SYSTEMD_COREDUMP=""
 	INSTALL_DEBIAN_PULSEAUDIO_CONFIG_OVERRIDE=0
 	PAD=""
 	NTPDATE=0
@@ -81,6 +83,7 @@ elif test "x$VERSION_ID" = "x12" ; then
 	SYSTEMD_TIMESYNCD="systemd-timesyncd"
 	#SYSTEMD_RESOLVED="systemd-resolved"
 	LIBSYSTEMD_SHARED="libsystemd-shared"
+	SYSTEMD_COREDUMP="systemd-coredump"
 	INSTALL_DEBIAN_PULSEAUDIO_CONFIG_OVERRIDE=0
 	PAD=""
 	NTPDATE=0
@@ -274,9 +277,10 @@ fi
 if test $FOUND_DE -eq 0 ; then
 	SERVER=1
 	echo "No supported Desktop Environment detected!"
-	echo "Is this a server?"
-	echo "If you are logged in remotely with SSH be aware"
-	echo "that the network might not work on reboot!"
+	echo "Server migration is NOT supported!!!"
+#	echo "Is this a server?"
+#	echo "If you are logged in remotely with SSH be aware"
+#	echo "that the network might not work on reboot!"
 	echo "Are you sure you want to continue? [y|n]"
 	read -r ANS
 	if test "x$ANS" != "xy" -a "x$ANS" != "xY"; then
@@ -330,6 +334,20 @@ rm -f "$DEVUAN_KEYRING"
 # UPDATE
 echo "Updating repositories"
 apt update > /dev/null 2>&1
+
+if test $FOUND_DE -eq 1 -a "x$VERSION_ID" = "x12" ; then
+	echo -n "Installing Devuan default theme packages..."
+	apt install gnome-extra-icons -y > /dev/null 2>&1
+	echo -n "."
+	apt instll  deepsea-icon-theme -y > /dev/null 2>&1 
+	echo -n "."
+	apt install clearlooks-phenix-sapphire-theme -y > /dev/null 2>&1
+	echo -n "."
+	apt install dmz-cursor-theme -y > /dev/null 2>&1
+	echo -n "."
+	apt install desktop-base -y > /dev/null 2>&1
+	echo "done"
+fi
 
 # INSTALL DEVUAN PACKAGES TO INIT MIGRATION
 if test $GNOME -eq 1 ; then
@@ -407,23 +425,23 @@ fi
 
 # WARNING you should do this migration by hand
 # if you are not sitting in the same room of the server
-if test $SERVER -eq 1 ; then
-	dpkg -L task-print-server > /dev/null 2>&1
-	if test $? -eq 0 ; then
-		echo "Installing task-print-server"
-		apt install task-print-server -y
-	fi
-	dpkg -L task-ssh-server > /dev/null 2>&1
-	if test $? -eq 0 ; then
-		echo "Installing task-ssh-server"
-		apt install task-ssh-server -y
-	fi
-	dpkg -L task-web-server > /dev/null 2>&1
-	if test $? -eq 0 ; then
-		echo "Installing task-web-server"
-		apt install task-web-server -y
-	fi
-fi
+#if test $SERVER -eq 1 ; then
+#	dpkg -L task-print-server > /dev/null 2>&1
+#	if test $? -eq 0 ; then
+#		echo "Installing task-print-server"
+#		apt install task-print-server -y
+#	fi
+#	dpkg -L task-ssh-server > /dev/null 2>&1
+#	if test $? -eq 0 ; then
+#		echo "Installing task-ssh-server"
+#		apt install task-ssh-server -y
+#	fi
+#	dpkg -L task-web-server > /dev/null 2>&1
+#	if test $? -eq 0 ; then
+#		echo "Installing task-web-server"
+#		apt install task-web-server -y
+#	fi
+#fi
 
 # DOWNLOAD PACKAGES FOR LATER USE
 DOWNLOAD_LIST="\
@@ -546,7 +564,8 @@ dpkg --purge --force-all systemd-sysv > /dev/null 2>&1
 #fi
 if test ! -f "$LIBSYSTEMD" ; then
 # RESTORE LIBSYSTEMD
-	echo "Restore a temporary copy of $LIBSYSTEMD to keep apt and systemctl working"
+	echo "Restore a temporary copy of $LIBSYSTEMD"
+	echo "to keep apt and systemctl working"
 	cp "$LIBSYSTEMD".bak "$LIBSYSTEMD"
 fi
 
@@ -575,6 +594,7 @@ if test "x$VERSION_ID" = "x12" ; then
 								dbus-x11 \
 								libdbus"
 	fi
+	# cannot install desktop-base because it has to many dependencies 
 	DEVUAN_LIST="$DEVUAN_LIST libelogind-compat chrony"
 else
 	DEVUAN_LIST="$DEVUAN_LIST dbus dbus-x11 libdbus"
@@ -649,6 +669,9 @@ if test -f "$LIBSYSTEMD".bak ; then
 	echo "rm -f $LIBSYSTEMD"; \
 	echo "rm -f $LIBSYSTEMD".bak ; \
 fi
+if test -n "$SYSTEMD_COREDUMP" ; then
+	echo "dpkg --purge --force-all systemd-coredump" ; \
+fi
 echo "dpkg --purge --force-all systemd"; \
 if test -n "$LIBSYSTEMD_SHARED" ; then
 	echo "dpkg --purge --force-all libsystemd-shared" ; \
@@ -679,10 +702,6 @@ echo "apt install rsyslog"; \
 echo "apt install bootlogd"; \
 # to silence a warning with debian 12
 # echo "apt install geoclue-2.0" ; \
-if test "x$VERSION_ID" = "x12" -a $LXQT -eq 1 ; then
-	# in LXQT and debian 12 the devuan default wallpaper is not set correctly, fix it
-	echo "pcmanfm-qt --set-wallapaper=/usr/share/images/desktop-base/desktop-background --wallpaper-mode=FIT"; \
-fi
 echo "echo \"Hit Enter to reboot\""; \
 echo "read -r DUMMY"; \
 echo "reboot"; } > "$PWD"/migration-stage2.sh
