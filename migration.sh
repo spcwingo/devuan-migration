@@ -60,6 +60,8 @@ if test "x$VERSION_ID" = "x10" ; then
 	WGET=0
 	#ORPHAN_SYSVINIT_SCRIPTS=0
 	#USE_SDDM=0
+	# DEVUAN KEYRING PACKAGE
+	DEVUAN_KEYRING="devuan-keyring_2022.09.04_all.deb"
 elif test "x$VERSION_ID" = "x11" ; then
 	echo "Detected: Debian $VERSION"
 	DEVUAN_CODENAME="chimaera"
@@ -75,6 +77,8 @@ elif test "x$VERSION_ID" = "x11" ; then
 	#ORPHAN_SYSVINIT_SCRIPTS=1
 	INSTALL_GNOME_SCREENSAVER=1
 	#USE_SDDM=0
+	# DEVUAN KEYRING PACKAGE
+	DEVUAN_KEYRING="devuan-keyring_2022.09.04_all.deb"
 elif test "x$VERSION_ID" = "x12" ; then
 	echo "Detected: Debian $VERSION"
 	DEVUAN_CODENAME="daedalus"
@@ -91,6 +95,8 @@ elif test "x$VERSION_ID" = "x12" ; then
 	#ORPHAN_SYSVINIT_SCRIPTS=1
 	INSTALL_GNOME_SCREENSAVER=1
 	#USE_SDDM=1
+	# CURRENT DEVUAN KEYRING PACKAGE
+	DEVUAN_KEYRING="devuan-keyring_2023.05.28_all.deb"
 else
 	echo "Unsupported Debian Version: $VERSION"
 	echo "Exiting..."
@@ -99,9 +105,6 @@ fi
 
 # PROGRAMS NEEDED
 # TODO test if all needed programs are there (Paranoia)
-
-# CURRENT DEVUAN KEYRING PACKAGE
-DEVUAN_KEYRING="devuan-keyring_2023.05.28_all.deb"
 
 # SET PATH
 export PATH="/bin:/usr/bin:/sbin:/usr/sbin"
@@ -336,17 +339,17 @@ echo "Updating repositories"
 apt update > /dev/null 2>&1
 
 if test $FOUND_DE -eq 1 -a "x$VERSION_ID" = "x12" ; then
-	echo -n "Installing Devuan default theme packages..."
+	echo "Installing Devuan default theme packages..."
 	apt install gnome-extra-icons -y > /dev/null 2>&1
-	echo -n "."
-	apt instll  deepsea-icon-theme -y > /dev/null 2>&1 
-	echo -n "."
+	echo "Installed gnome-extra-icons"
+	apt install  deepsea-icon-theme -y > /dev/null 2>&1 
+	echo "Installed deepsea-icon-theme"
 	apt install clearlooks-phenix-sapphire-theme -y > /dev/null 2>&1
-	echo -n "."
+	echo "Installed clearlooks-phenix-sapphire-theme"
 	apt install dmz-cursor-theme -y > /dev/null 2>&1
-	echo -n "."
+	echo "Installed dmz-cursor-theme"
 	apt install desktop-base -y > /dev/null 2>&1
-	echo "done"
+	echo "Installed desktop-base"
 fi
 
 # INSTALL DEVUAN PACKAGES TO INIT MIGRATION
