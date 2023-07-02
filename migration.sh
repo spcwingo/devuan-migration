@@ -703,6 +703,8 @@ echo "apt autoremove"; \
 # if it is already installed apt will tell us
 echo "apt install rsyslog"; \
 echo "apt install bootlogd"; \
+# Needed to update the grub boot screen
+echo "update-grub"; \
 # to silence a warning with debian 12
 # echo "apt install geoclue-2.0" ; \
 echo "echo \"Hit Enter to reboot\""; \
