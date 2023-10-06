@@ -688,7 +688,7 @@ echo "apt dist-upgrade"; \
 	echo "rm -f $LIBSYSTEMD".bak ; \
 	# test if libsystemd0 was sucked in again by some installed
 	# package otherwise remove it
-	echo "dpkg -L libsystemd0 > /dev/null 2>&1" ; \
+	echo "dpkg -S $LIBSYTEMD0 > /dev/null 2>&1" ; \
 	echo "if test \$? -eq 1 ; then" ; \
 		echo "echo \"Removing temporary copy of $LIBSYSTEMD\"" ; \
 		echo "rm -f $LIBSYSTEMD"; \
