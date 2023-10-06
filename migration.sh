@@ -598,7 +598,7 @@ if test "x$VERSION_ID" = "x12" ; then
 								libdbus"
 	fi
 	# cannot install desktop-base because it has to many dependencies 
-	DEVUAN_LIST="$DEVUAN_LIST libelogind-compat chrony"
+	DEVUAN_LIST="$DEVUAN_LIST libelogind-compat orphan-sysvinit-scripts chrony"
 else
 	DEVUAN_LIST="$DEVUAN_LIST dbus dbus-x11 libdbus"
 fi
