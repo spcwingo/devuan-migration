@@ -667,11 +667,6 @@ echo "You can find these instructions in the file: $PWD/$INFOTMP"
 { echo "#!/bin/sh"; \
 echo "echo \"Setting PATH=/bin:/usr/bin:/sbin:/usr/sbin\""; \
 echo "export PATH=/bin:/usr/bin:/sbin:/usr/sbin"; \
-if test -f "$LIBSYSTEMD".bak ; then
-	echo "echo \"Removing saved copy of $LIBSYSTEMD\"" ; \
-	echo "rm -f $LIBSYSTEMD"; \
-	echo "rm -f $LIBSYSTEMD".bak ; \
-fi
 if test -n "$SYSTEMD_COREDUMP" ; then
 	echo "dpkg --purge --force-all systemd-coredump" ; \
 fi
@@ -688,6 +683,17 @@ echo "apt update"; \
 # TODO add -y here?
 echo "apt upgrade"; \
 echo "apt dist-upgrade"; \
+#if test -f "$LIBSYSTEMD".bak ; then
+	echo "echo \"Removing saved copy of $LIBSYSTEMD.bak\"" ; \
+	echo "rm -f $LIBSYSTEMD".bak ; \
+	# test if libsystemd0 was sucked in again by some installed
+	# package otherwise remove it
+	echo "dpkg -L libsystemd0 > /dev/null 2>&1" ; \
+	echo "if test \$? -eq 1 ; then" ; \
+		echo "echo \"Removing temporary copy of $LIBSYSTEMD\"" ; \
+		echo "rm -f $LIBSYSTEMD"; \
+	echo "fi" ;
+#fi
 # remove ntpdate first so sucked in dependencies are removed by autoremove
 if test $NTPDATE -eq 1 ; then
 	echo "apt remove -y ntpdate"; \
