@@ -567,7 +567,7 @@ dpkg --purge --force-all systemd-sysv > /dev/null 2>&1
 #fi
 if test ! -f "$LIBSYSTEMD" ; then
 # RESTORE LIBSYSTEMD
-	echo "Restore a temporary copy of $LIBSYSTEMD"
+	echo "Restore a temporary copy of '$LIBSYSTEMD'"
 	echo "to keep apt and systemctl working"
 	cp "$LIBSYSTEMD".bak "$LIBSYSTEMD"
 fi
