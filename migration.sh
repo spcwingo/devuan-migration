@@ -702,7 +702,7 @@ if test $WGET -eq 1 ; then
 	echo "apt remove -y wget"; \
 fi
 # Don't run apt autoremove --purge or we risk deleting some conf files
-# from packages we erroneously removed 
+# from packages we erroneously removed
 echo "apt autoremove"; \
 # At this stage journalctl doesn't work anymore
 # make sure we can get the logs if needed
