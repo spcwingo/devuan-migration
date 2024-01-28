@@ -1,4 +1,4 @@
-farmatito (c) 2021 - 2023 <farmatito@tiscali.it> GPLv2
+farmatito (c) 2021 - 2024 <farmatito@tiscali.it> GPLv2
 
 Script to migrate a standard Debian install to Devuan.
 
