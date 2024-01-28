@@ -2,7 +2,7 @@
 #############################################################
 # Debian to Devuan Migrator v.1.10-alfa for desktops        #
 #                                                           #
-# farmatito (c) 2021 - 2023 <farmatito@tiscali.it> GPLv2    #
+# farmatito (c) 2021 - 2024 <farmatito@tiscali.it> GPLv2    #
 # Script to migrate a standard debian install to devuan     #
 # Supported OS versions:                                    #
 # a) Debian buster to Devuan beowulf                        #
