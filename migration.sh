@@ -2,12 +2,13 @@
 #############################################################
 # Debian to Devuan Migrator v.1.10-alfa for desktops        #
 #                                                           #
-# farmatito (c) 2021 - 2024 <farmatito@tiscali.it> GPLv2    #
+# farmatito (c) 2021 - 2025 <farmatito@tiscali.it> GPLv2    #
 # Script to migrate a standard debian install to devuan     #
 # Supported OS versions:                                    #
 # a) Debian buster to Devuan beowulf                        #
 # b) Debian bullseye to Devuan chimaera                     #
-# c) Debian bookworm to devuan daedalus (alpha)             #
+# c) Debian bookworm to devuan daedalus                     #
+# d) Debian trixie   to devuan excalibur (alpha)            #
 #                                                           #
 # Supported DE's:                                           #
 # 1) GNOME/GNOME FLASHBACK                                  #
@@ -23,6 +24,7 @@
 # room with the server. You have been warned!               #
 #############################################################
 
+DEBUG=1
 FOUND_DE=0
 SERVER=0
 GNOME=0
@@ -45,7 +47,7 @@ _FIRMWARENONFREE=""
 . /etc/os-release
 
 # Prepare for next Debian release and detect version
-if test "x$VERSION_ID" = "x10" ; then
+if test "$VERSION_ID" = "10" ; then
 	echo "Detected: Debian $VERSION"
 	DEVUAN_CODENAME="beowulf"
 	LIBPLYMOUTH="libplymouth4"
@@ -57,12 +59,13 @@ if test "x$VERSION_ID" = "x10" ; then
 	INSTALL_GNOME_SCREENSAVER=0
 	PAD=" "
 	NTPDATE=0
+	NTPDATE_DEB="ntpdate"
 	WGET=0
 	#ORPHAN_SYSVINIT_SCRIPTS=0
 	#USE_SDDM=0
 	# DEVUAN KEYRING PACKAGE
 	DEVUAN_KEYRING="devuan-keyring_2022.09.04_all.deb"
-elif test "x$VERSION_ID" = "x11" ; then
+elif test "$VERSION_ID" = "11" ; then
 	echo "Detected: Debian $VERSION"
 	DEVUAN_CODENAME="chimaera"
 	LIBPLYMOUTH="libplymouth5"
@@ -73,13 +76,14 @@ elif test "x$VERSION_ID" = "x11" ; then
 	INSTALL_DEBIAN_PULSEAUDIO_CONFIG_OVERRIDE=0
 	PAD=""
 	NTPDATE=0
+	NTPDATE_DEB="ntpdate"
 	WGET=0
 	#ORPHAN_SYSVINIT_SCRIPTS=1
 	INSTALL_GNOME_SCREENSAVER=1
 	#USE_SDDM=0
 	# DEVUAN KEYRING PACKAGE
 	DEVUAN_KEYRING="devuan-keyring_2022.09.04_all.deb"
-elif test "x$VERSION_ID" = "x12" ; then
+elif test "$VERSION_ID" = "12" ; then
 	echo "Detected: Debian $VERSION"
 	DEVUAN_CODENAME="daedalus"
 	LIBPLYMOUTH="libplymouth5"
@@ -91,12 +95,32 @@ elif test "x$VERSION_ID" = "x12" ; then
 	INSTALL_DEBIAN_PULSEAUDIO_CONFIG_OVERRIDE=0
 	PAD=""
 	NTPDATE=0
+	NTPDATE_DEB="ntpdate"
 	WGET=0
 	#ORPHAN_SYSVINIT_SCRIPTS=1
 	INSTALL_GNOME_SCREENSAVER=1
 	#USE_SDDM=1
 	# CURRENT DEVUAN KEYRING PACKAGE
 	DEVUAN_KEYRING="devuan-keyring_2023.05.28_all.deb"
+elif test "$VERSION_ID" = "13" ; then
+	echo "Detected: Debian $VERSION"
+	DEVUAN_CODENAME="excalibur"
+	LIBPLYMOUTH="libplymouth5"
+	IIO_SENSORS_PROXY=""
+	SYSTEMD_TIMESYNCD="systemd-timesyncd"
+	#SYSTEMD_RESOLVED="systemd-resolved"
+	LIBSYSTEMD_SHARED="libsystemd-shared"
+	SYSTEMD_COREDUMP="systemd-coredump"
+	INSTALL_DEBIAN_PULSEAUDIO_CONFIG_OVERRIDE=0
+	PAD=""
+	NTPDATE=0
+	NTPDATE_DEB="ntpsec-ntpdate"
+	WGET=0
+	#ORPHAN_SYSVINIT_SCRIPTS=1
+	INSTALL_GNOME_SCREENSAVER=0
+	#USE_SDDM=1
+	# CURRENT DEVUAN KEYRING PACKAGE
+	DEVUAN_KEYRING="devuan-keyring_2025.08.09_all.deb"
 else
 	echo "Unsupported Debian Version: $VERSION"
 	echo "Exiting..."
@@ -132,7 +156,7 @@ fi
 echo "Warning use at your own risk. BACKUP YOUR DATA FIRST!!!"
 echo "Are you sure? [y|n]"
 read -r ANS
-if test "x$ANS" != "xy" -a "x$ANS" != "xY"; then
+if test "$ANS" != "y" && "$ANS" != "Y"; then
 	exit 0
 fi
 
@@ -150,13 +174,13 @@ if test -x "$OUT" ; then
 	# the migration process, so we ensure that date and time are set correctly
 else
 	# in bookworm this takes more time
-	echo "Installing ntpdate-debian please wait..."
-	apt install -y ntpdate > /dev/null 2>&1
+	echo "Installing $NTPDATE_DEB please wait..."
+	apt install -y "$NTPDATE_DEB" > /dev/null 2>&1
 	NTPDATE=1
 fi
 OUT=""
 
-echo "Setting date and time with ntpdate-debian"
+echo "Setting date and time"
 ntpdate-debian pool.ntp.org
 # Allow time change to propagate
 sleep 5
@@ -286,7 +310,7 @@ if test $FOUND_DE -eq 0 ; then
 #	echo "that the network might not work on reboot!"
 	echo "Are you sure you want to continue? [y|n]"
 	read -r ANS
-	if test "x$ANS" != "xy" -a "x$ANS" != "xY"; then
+	if test "x$ANS" != "xy" && "x$ANS" != "xY"; then
 		exit 0
 	fi
 fi
@@ -296,17 +320,17 @@ fi
 
 echo "Do you want contrib repos to be included in your apt sources? [y|n]"
 read -r ANS
-if test "x$ANS" = "xy" -o "x$ANS" = "xY"; then
+if test "$ANS" = "y" || test "$ANS" = "Y"; then
 	_CONTRIB=" contrib"
 fi
 
 echo "Do you want non-free repos to be included in your apt sources? [y|n]"
 read -r ANS
-if test "x$ANS" = "xy" -o "x$ANS" = "xY"; then
+if test "$ANS" = "y" || test "$ANS" = "Y"; then
 	_NONFREE=" non-free"
 fi
-# in bookworm non-free-firmware is enabled by default
-if test "x$VERSION_ID" = "x12" ; then
+# in bookworm and trixie non-free-firmware is enabled by default
+if test "$VERSION_ID" = "12" || test "$VERSION_ID" = "13"; then
 	_FIRMWARENONFREE=" non-free-firmware"
 fi
 # ADD DEVUAN REPOS
@@ -314,6 +338,7 @@ fi
 # only add to sources.list if migration is successful?
 # Cleanup in case of failure would be easier this way.
 # TODO add also deb-src repos?
+# TODO check if repos were already added?
 { echo ""; \
   echo "deb http://deb.devuan.org/merged $DEVUAN_CODENAME main$_CONTRIB$_NONFREE$_FIRMWARENONFREE"; \
   echo "deb http://deb.devuan.org/merged $DEVUAN_CODENAME-updates main$_CONTRIB$_NONFREE$_FIRMWARENONFREE"; \
@@ -338,7 +363,7 @@ rm -f "$DEVUAN_KEYRING"
 echo "Updating repositories"
 apt update > /dev/null 2>&1
 
-if test $FOUND_DE -eq 1 -a "x$VERSION_ID" = "x12" ; then
+if test $FOUND_DE -eq 1 && test "$VERSION_ID" = "12" || test "$VERSION_ID" = "13"; then
 	echo "Installing Devuan default theme packages..."
 	apt install gnome-extra-icons -y > /dev/null 2>&1
 	echo "Installed gnome-extra-icons"
@@ -375,7 +400,7 @@ if test $GNOME -eq 1 ; then
 		ln -s /usr/share/applications/gnome-screensaver.desktop /etc/xdg/autostart/gnome-screensaver.desktop
 	fi
 	# DISABLE GDM3 TO AVOID BLACK SCREEN AT REBOOT - PARANOIA
-	systemctl disable gdm3
+	systemctl disable gdm3  > /dev/null 2>&1
 fi
 
 if test $LXDE -eq 1 ; then
@@ -446,7 +471,6 @@ fi
 #	fi
 #fi
 
-# DOWNLOAD PACKAGES FOR LATER USE
 DOWNLOAD_LIST="\
 util-linux \
 libelogind0 \
@@ -464,16 +488,37 @@ libeudev1"
 # install ORPHAN_SYSVINIT_SCRIPTS before any other services
 # that were already silently de-sysvinitized so that there is a chance
 # they still start and stop correctly (e.g. rsyslog)
-if test "x$VERSION_ID" = "x11" ; then
+if test "$VERSION_ID" = "11" ; then
 	DOWNLOAD_LIST="$DOWNLOAD_LIST orphan-sysvinit-scripts chrony"
 fi
 
-if test "x$VERSION_ID" = "x12" ; then
+if test "$VERSION_ID" = "12" ; then
 	DOWNLOAD_LIST="$DOWNLOAD_LIST libelogind-compat orphan-sysvinit-scripts chrony"
 fi
 
+if test "$VERSION_ID" = "13" ; then
+	DOWNLOAD_LIST="$DOWNLOAD_LIST libelogind-compat \
+									orphan-sysvinit-scripts 
+									chrony \
+									systemd-standalone-sysusers \
+									systemd-standalone-tmpfiles \
+									coreutils \
+									procps \
+									libblkid1 \
+									liblastlog2-2 \
+									libmount1 \
+									libsmartcols1 \
+									libuuid1 \
+									bsdextrautils \
+									eject \
+									fdisk \
+									libfdisk1 \
+									mount \
+									util-linux-extra"
+fi
+
 if test $INSTALL_DBUS -eq 1 ; then
-	if test "x$VERSION_ID" = "x12" ; then
+	if test "$VERSION_ID" = "12" || test "$VERSION_ID" = "13"; then
 		DOWNLOAD_LIST="$DOWNLOAD_LIST dbus-session-bus-common \
 									dbus-bin \
 									dbus-system-bus-common \
@@ -491,7 +536,15 @@ if test $INSTALL_NM -eq 1 ; then
 fi
 
 if test $INSTALL_NM_GNOME -eq 1 ; then
-	DOWNLOAD_LIST="$DOWNLOAD_LIST network-manager-gnome"
+	if test "$VERSION_ID" = "13"; then
+		DOWNLOAD_LIST="$DOWNLOAD_LIST network-manager-applet \
+										nm-connection-editor \
+										libayatana-appindicator3-1 \
+										libayatana-indicator3-7 \
+										libayatana-ido3-0.4-0"
+	else
+		DOWNLOAD_LIST="$DOWNLOAD_LIST network-manager-gnome"
+	fi 
 fi
 
 if test $INSTALL_NM_KDE -eq 1 ; then
@@ -507,6 +560,7 @@ do
 	apt-get download "$DEB" > /dev/null 2>&1
 	if test $? -ne 0 ; then
 		echo "Downloading $DEB...failed, exiting..."
+		# TODO Do something smarter?
 		exit 1
 	fi
 	echo "Downloading $DEB...done"
@@ -516,8 +570,17 @@ done
 # or set it to manually installed so that it will not be autoremoved later.
 # ORDER MATTERS!
 if test $INSTALL_NM_GNOME -eq 1 ; then
-	echo "Installing network-manager-gnome" 
-	dpkg -i --force-all ./network-manager-gnome*.deb > /dev/null 2>&1
+	if test "$VERSION_ID" = "13"; then
+		echo "Installing network-manager-applet"
+		echo "Installing nm-connection-editor"
+		echo "Installing libayatana-appindicator3-1"
+		echo "Installing libayatana-indicator3-7"
+		echo "Installing libayatana-ido3-0.4-0" 
+		dpkg -i --force-all ./network-manager-applet*.deb ./nm-connection-editor*.deb ./libayatana-appindicator3-1*.deb ./libayatana-indicator3-7*.deb ./libayatana-ido3*.deb> /dev/null 2>&1
+	else
+		echo "Installing network-manager-gnome" 
+		dpkg -i --force-all ./network-manager-gnome*.deb > /dev/null 2>&1
+	fi
 fi
 if test $INSTALL_NM_KDE -eq 1 ; then
 	echo "Installing plasma-nm" 
@@ -587,7 +650,7 @@ initscripts \
 sysvinit-core \
 init"
 
-if test "x$VERSION_ID" = "x12" ; then
+if test "$VERSION_ID" = "12" || test "$VERSION_ID" = "13"; then
 	if test $INSTALL_DBUS -eq 1 ; then
 		DEVUAN_LIST="$DEVUAN_LIST dbus-session-bus-common \
 								dbus-bin \
@@ -598,7 +661,26 @@ if test "x$VERSION_ID" = "x12" ; then
 								libdbus"
 	fi
 	# cannot install desktop-base because it has to many dependencies 
-	DEVUAN_LIST="$DEVUAN_LIST libelogind-compat orphan-sysvinit-scripts chrony"
+	DEVUAN_LIST="$DEVUAN_LIST libelogind-compat \
+								orphan-sysvinit-scripts \
+								chrony"
+	if test "$VERSION_ID" = "13"; then
+		DEVUAN_LIST="$DEVUAN_LIST  systemd-standalone-sysusers \
+									systemd-standalone-tmpfiles \
+									coreutils \
+									procps \
+									libblkid1 \
+									liblastlog2-2 \
+									libmount1 \
+									libsmartcols1 \
+									libuuid1 \
+									bsdextrautils \
+									eject \
+									fdisk \
+									libfdisk1 \
+									mount \
+									util-linux-extra"
+	fi
 else
 	DEVUAN_LIST="$DEVUAN_LIST dbus dbus-x11 libdbus"
 fi
@@ -616,20 +698,30 @@ done
 # CLEANUP
 CLEANUP_LIST="$DEVUAN_LIST"
 if test $INSTALL_NM_GNOME -eq 1 ; then
-	CLEANUP_LIST="$CLEANUP_LIST network-manager-gnome"
+	if test "$VERSION_ID" = "13"; then
+		CLEANUP_LIST="$CLEANUP_LIST network-manager-applet \
+									nm-connection-editor \
+									libayatana-ido3-0.4-0 \
+									libayatana-indicator3-7 \
+									libayatana-appindicator3-1" 
+	else
+		CLEANUP_LIST="$CLEANUP_LIST network-manager-gnome"
+	fi
 fi
-if test $INSTALL_NM_GNOME -eq 1 ; then
+if test $INSTALL_NM_KDE -eq 1 ; then
 	CLEANUP_LIST="$CLEANUP_LIST plasma-nm"
 fi
 if test $INSTALL_NM -eq 1 ; then
 	CLEANUP_LIST="$CLEANUP_LIST libnm0 network-manager_"
 fi
 
-for DEBNAME in $CLEANUP_LIST
-do
-	echo "Deleting downloaded package: $DEBNAME"
-	rm -f "$DEBNAME"*.deb
-done
+if test $DEBUG -eq 0 ; then
+	for DEBNAME in $CLEANUP_LIST
+	do
+		echo "Deleting downloaded package: $DEBNAME"
+		rm -f "$DEBNAME"*.deb
+	done
+fi
 
 # CHECK FOR INITTAB AND INSTALL IF MISSING
 if test -f /etc/inittab ; then
@@ -640,25 +732,29 @@ else
 	cp /usr/share/sysvinit/inittab /etc/inittab
 fi
 
-# INSTRUCTIONS FOR STAGE 2
+#{ echo ""; \
+#  echo "apt-compat"; \
+#  echo "dpkg"; } >> /etc/cron.daily/jobs.deny
+
+  # INSTRUCTIONS FOR STAGE 2
 INFOTMP=$(mktemp Info-XXXXXXXX.txt)
 { echo "********************************************************************************"; \
 echo "*  After reboot remove references to debian $VERSION_CODENAME from /etc/apt/sources.list$PAD*" ; \
 echo "*  and run the stage 2 script in a root shell:                                 *" ; \
 echo "$PWD/migration-stage2.sh" ; \
-if test $LXQT -eq 1 -o $LXDE -eq 1 -o $SERVER -eq 1 ; then
+if test $LXQT -eq 1 || test $LXDE -eq 1 || test $SERVER -eq 1 ; then
 	echo "*  Reconfigure your /etc/network/interfaces file to use old-fashion network    *" ; \
 	echo "*  names e.g. eth0 or wlan0 (or add net.ifnames=1 to grub command line),       *" ; \
 	echo "*  you will be prompted to do it now if you like.                              *" ; \
 fi
 if test $LXQT -eq 1; then
-	if test "x$VERSION_ID" = "x10" -o "x$VERSION_ID" = "x11" ; then
+	if test "$VERSION_ID" = "10" || test "$VERSION_ID" = "11" ; then
 		echo "*  and also check your connman-ui preferences                                  *" ; \
 	fi
 fi
-if test "x$VERSION_ID" = "x11" -a $LXDE -eq 1 ; then
+if test "$VERSION_ID" = "11" && test $LXDE -eq 1 ; then
 	echo "*  and also check your connman-ui preferences                                  *" ; \
-elif test "x$VERSION_ID" = "x10" -a $LXDE -eq 1 ; then
+elif test "$VERSION_ID" = "10" && test $LXDE -eq 1 ; then
 	echo "*  and also check and reconfigure your wicd preferences                        *" ; \
 fi
 echo "********************************************************************************" ; } | tee "$PWD/$INFOTMP"
@@ -683,20 +779,20 @@ echo "apt update"; \
 # TODO add -y here?
 echo "apt upgrade"; \
 echo "apt dist-upgrade"; \
-#if test -f "$LIBSYSTEMD".bak ; then
+if test $DEBUG -eq 0 ; then
 	echo "echo \"Removing saved copy of $LIBSYSTEMD.bak\"" ; \
 	echo "rm -f $LIBSYSTEMD".bak ; \
 	# test if libsystemd0 was sucked in again by some installed
 	# package otherwise remove it
-	echo "dpkg -S $LIBSYTEMD0 > /dev/null 2>&1" ; \
+	echo "dpkg -S $LIBSYSTEMD > /dev/null 2>&1" ; \
 	echo "if test \$? -eq 1 ; then" ; \
 		echo "echo \"Removing temporary copy of $LIBSYSTEMD\"" ; \
 		echo "rm -f $LIBSYSTEMD"; \
 	echo "fi" ;
-#fi
+fi
 # remove ntpdate first so sucked in dependencies are removed by autoremove
 if test $NTPDATE -eq 1 ; then
-	echo "apt remove -y ntpdate"; \
+	echo "apt remove -y $NTPDATE_DEB"; \
 fi
 if test $WGET -eq 1 ; then
 	echo "apt remove -y wget"; \
@@ -722,14 +818,13 @@ chmod 766 "$PWD/migration-stage2.sh"
 chown --reference="$0" "$PWD/migration-stage2.sh"
 chmod 666 "$PWD/$INFOTMP"
 
-if test $LXQT -eq 1 -o $LXDE -eq 1 -o $SERVER -eq 1 ; then
+if test $LXQT -eq 1 || test $LXDE -eq 1 || test $SERVER -eq 1 ; then
 	# WAIT FOR USER TO READ
 	echo "Hit Enter to continue"
 	read -r DUMMY
-
 	echo "Do you want to edit /etc/network/interfaces now? [y|n]"
 	read -r ANS
-	if test "x$ANS" = "xy" -o "x$ANS" = "xY"; then
+	if test "$ANS" = "y" || test "$ANS" = "Y"; then
 		cp /etc/network/interfaces /etc/network/interfaces.bak
 		nano /etc/network/interfaces
 	fi
@@ -740,3 +835,5 @@ echo "You can reboot now"
 
 # CLEANUP
 rm -f /etc/apt/preferences.d/"$DEVUAN_CODENAME"
+# TODO STOP THE CRON.DAILY JOBS FOR APT TO AVOID INTERFERENCES (FILE LOCKS) IN STAGE 2
+# and add a cleanup in stage2 script
