@@ -24,7 +24,7 @@
 # room with the server. You have been warned!               #
 #############################################################
 
-DEBUG=1
+DEBUG=0
 FOUND_DE=0
 SERVER=0
 GNOME=0
@@ -61,6 +61,7 @@ if test "$VERSION_ID" = "10" ; then
 	NTPDATE=0
 	NTPDATE_DEB="ntpdate"
 	WGET=0
+	WTMPDB=""
 	#ORPHAN_SYSVINIT_SCRIPTS=0
 	#USE_SDDM=0
 	# DEVUAN KEYRING PACKAGE
@@ -78,6 +79,7 @@ elif test "$VERSION_ID" = "11" ; then
 	NTPDATE=0
 	NTPDATE_DEB="ntpdate"
 	WGET=0
+	WTMPDB=""
 	#ORPHAN_SYSVINIT_SCRIPTS=1
 	INSTALL_GNOME_SCREENSAVER=1
 	#USE_SDDM=0
@@ -97,6 +99,7 @@ elif test "$VERSION_ID" = "12" ; then
 	NTPDATE=0
 	NTPDATE_DEB="ntpdate"
 	WGET=0
+	WTMPDB=""
 	#ORPHAN_SYSVINIT_SCRIPTS=1
 	INSTALL_GNOME_SCREENSAVER=1
 	#USE_SDDM=1
@@ -116,6 +119,8 @@ elif test "$VERSION_ID" = "13" ; then
 	NTPDATE=0
 	NTPDATE_DEB="ntpsec-ntpdate"
 	WGET=0
+	#WTMPDB="wtmpdb"
+	WTMPDB=""
 	#ORPHAN_SYSVINIT_SCRIPTS=1
 	INSTALL_GNOME_SCREENSAVER=0
 	#USE_SDDM=1
@@ -338,14 +343,28 @@ fi
 # only add to sources.list if migration is successful?
 # Cleanup in case of failure would be easier this way.
 # TODO add also deb-src repos?
-# TODO check if repos were already added?
-{ echo ""; \
-  echo "deb http://deb.devuan.org/merged $DEVUAN_CODENAME main$_CONTRIB$_NONFREE$_FIRMWARENONFREE"; \
-  echo "deb http://deb.devuan.org/merged $DEVUAN_CODENAME-updates main$_CONTRIB$_NONFREE$_FIRMWARENONFREE"; \
-  echo "deb http://deb.devuan.org/merged $DEVUAN_CODENAME-security main$_CONTRIB$_NONFREE$_FIRMWARENONFREE"; } >> /etc/apt/sources.list
-
+# Check if repos were already added
+if test $(grep -c "$DEVUAN_CODENAME" /etc/apt/sources.list) -gt 0 ; then
+	echo "Seems that the $DEVUAN_CODENAME repositories were already added to your /etc/apt/sorces.list file"
+	echo "Please check that there are these lines:"
+	echo "deb http://deb.devuan.org/merged $DEVUAN_CODENAME main$_CONTRIB$_NONFREE$_FIRMWARENONFREE"
+  	echo "deb http://deb.devuan.org/merged $DEVUAN_CODENAME-updates main$_CONTRIB$_NONFREE$_FIRMWARENONFREE"
+  	echo "deb http://deb.devuan.org/merged $DEVUAN_CODENAME-security main$_CONTRIB$_NONFREE$_FIRMWARENONFREE"
+  	echo "Do you want to continue? [y|n]"
+	read -r ANS
+	if test "$ANS" = "n" || test "$ANS" = "N"; then
+		exit 1
+	fi
+else
+	echo "Adding $DEVUAN_CODENAME repositories to /etc/apt/sources.list"
+	{ echo ""; \
+  	echo "deb http://deb.devuan.org/merged $DEVUAN_CODENAME main$_CONTRIB$_NONFREE$_FIRMWARENONFREE"; \
+  	echo "deb http://deb.devuan.org/merged $DEVUAN_CODENAME-updates main$_CONTRIB$_NONFREE$_FIRMWARENONFREE"; \
+  	echo "deb http://deb.devuan.org/merged $DEVUAN_CODENAME-security main$_CONTRIB$_NONFREE$_FIRMWARENONFREE"; } >> /etc/apt/sources.list
+fi
 # PIN PREFERENCE FOR DEVUAN PACKGES
 # TODO use mktemp /etc/apt/preferences.d/XXXXXXXXX ?
+echo "Set higher preference for devuan packages"
 { echo "Package: *"; \
   echo "Pin: origin \"deb.devuan.org\""; \
   echo "Pin-Priority: 900"; } > /etc/apt/preferences.d/"$DEVUAN_CODENAME"
@@ -514,7 +533,13 @@ if test "$VERSION_ID" = "13" ; then
 									fdisk \
 									libfdisk1 \
 									mount \
-									util-linux-extra"
+									util-linux-extra \
+									libavahi-client3 \
+									libavahi-common3 \
+									libavahi-core7 \
+									libavahi-common-data \
+									libavahi-glib1 \
+									avahi-daemon"
 fi
 
 if test $INSTALL_DBUS -eq 1 ; then
@@ -605,7 +630,8 @@ plymouth \
 $LIBPLYMOUTH \
 udev \
 libudev1 \
-$SYSTEMD_TIMESYNCD"
+$SYSTEMD_TIMESYNCD \
+$WTMPDB"
 
 for DEB in $REMOVE_LIST
 do
@@ -613,26 +639,24 @@ do
 	dpkg --purge --force-all "$DEB" > /dev/null 2>&1
 done
 
-# DETECT LIBSYSTEMD AND SAVE A COPY TO KEEP APT and SYSTEMCTL HAPPY
-LIBSYSTEMD=$(dpkg -L libsystemd0 | grep ".so.0.")
-echo "Saving a copy of '$LIBSYSTEMD'" 
-cp "$LIBSYSTEMD" "$LIBSYSTEMD".bak
-
-
 # BEGIN TO REMOVE SYSTEMD
 echo "Removing systemd-sysv"
 dpkg --purge --force-all systemd-sysv > /dev/null 2>&1
 # Don't remove it here we need it to reboot the box
 #dpkg --purge --force-all systemd
-#if test "x$VERSION_ID" != "x12" ; then
+if test "$VERSION_ID" != "13" ; then
+	# DETECT LIBSYSTEMD AND SAVE A COPY TO KEEP APT and SYSTEMCTL HAPPY
+	LIBSYSTEMD=$(dpkg -L libsystemd0 | grep ".so.0.")
+	echo "Saving a copy of '$LIBSYSTEMD'" 
+	cp "$LIBSYSTEMD" "$LIBSYSTEMD".bak
 	echo "Removing libsystemd0"
 	dpkg --purge --force-all libsystemd0 > /dev/null 2>&1
-#fi
-if test ! -f "$LIBSYSTEMD" ; then
-# RESTORE LIBSYSTEMD
-	echo "Restore a temporary copy of '$LIBSYSTEMD'"
-	echo "to keep apt and systemctl working"
-	cp "$LIBSYSTEMD".bak "$LIBSYSTEMD"
+	if test ! -f "$LIBSYSTEMD" ; then
+	# RESTORE LIBSYSTEMD
+		echo "Restore a temporary copy of '$LIBSYSTEMD'"
+		echo "to keep apt and systemctl working"
+		cp "$LIBSYSTEMD".bak "$LIBSYSTEMD"
+	fi
 fi
 
 # ORDER MATTERS!
@@ -679,7 +703,13 @@ if test "$VERSION_ID" = "12" || test "$VERSION_ID" = "13"; then
 									fdisk \
 									libfdisk1 \
 									mount \
-									util-linux-extra"
+									util-linux-extra \
+									libavahi-client3 \
+									libavahi-common3 \
+									libavahi-core7 \
+									libavahi-common-data \
+									libavahi-glib1 \
+									avahi-daemon"
 	fi
 else
 	DEVUAN_LIST="$DEVUAN_LIST dbus dbus-x11 libdbus"
@@ -779,16 +809,20 @@ echo "apt update"; \
 # TODO add -y here?
 echo "apt upgrade"; \
 echo "apt dist-upgrade"; \
-if test $DEBUG -eq 0 ; then
-	echo "echo \"Removing saved copy of $LIBSYSTEMD.bak\"" ; \
-	echo "rm -f $LIBSYSTEMD".bak ; \
-	# test if libsystemd0 was sucked in again by some installed
-	# package otherwise remove it
-	echo "dpkg -S $LIBSYSTEMD > /dev/null 2>&1" ; \
-	echo "if test \$? -eq 1 ; then" ; \
-		echo "echo \"Removing temporary copy of $LIBSYSTEMD\"" ; \
-		echo "rm -f $LIBSYSTEMD"; \
-	echo "fi" ;
+
+# Cannot remove libsystemd0 in excalibur to much stuff linked to it
+if test "$VERSION_ID" != "13" ; then
+	if test $DEBUG -eq 0 ; then
+		echo "echo \"Removing saved copy of $LIBSYSTEMD.bak\"" ; \
+		echo "rm -f $LIBSYSTEMD".bak ; \
+		# test if libsystemd0 was sucked in again by some installed
+		# package otherwise remove it
+		echo "dpkg -S $LIBSYSTEMD > /dev/null 2>&1" ; \
+		echo "if test \$? -eq 1 ; then" ; \
+			echo "echo \"Removing temporary copy of $LIBSYSTEMD\"" ; \
+			echo "rm -f $LIBSYSTEMD"; \
+		echo "fi" ;
+	fi
 fi
 # remove ntpdate first so sucked in dependencies are removed by autoremove
 if test $NTPDATE -eq 1 ; then
