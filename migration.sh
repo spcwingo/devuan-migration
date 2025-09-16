@@ -799,6 +799,7 @@ if test -n "$LIBSYSTEMD_SHARED" ; then
 	echo "dpkg --purge --force-all libsystemd-shared" ; \
 fi
 # elogind reinstalled for PARANOIA - Don't do that!
+# it restarts elogind and messes up the current user session
 # echo "apt install --reinstall elogind"; \
 echo "echo \"Setting date and time with ntpdate-debian\""; \
 echo "ntpdate-debian pool.ntp.org"; \
