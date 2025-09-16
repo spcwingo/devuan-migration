@@ -61,7 +61,8 @@ if test "$VERSION_ID" = "10" ; then
 	NTPDATE=0
 	NTPDATE_DEB="ntpdate"
 	WGET=0
-	WTMPDB=""
+	#WTMPDB=""
+	GNOME_USE_SLIM=1
 	#ORPHAN_SYSVINIT_SCRIPTS=0
 	#USE_SDDM=0
 	# DEVUAN KEYRING PACKAGE
@@ -79,7 +80,8 @@ elif test "$VERSION_ID" = "11" ; then
 	NTPDATE=0
 	NTPDATE_DEB="ntpdate"
 	WGET=0
-	WTMPDB=""
+	#WTMPDB=""
+	GNOME_USE_SLIM=1
 	#ORPHAN_SYSVINIT_SCRIPTS=1
 	INSTALL_GNOME_SCREENSAVER=1
 	#USE_SDDM=0
@@ -99,7 +101,8 @@ elif test "$VERSION_ID" = "12" ; then
 	NTPDATE=0
 	NTPDATE_DEB="ntpdate"
 	WGET=0
-	WTMPDB=""
+	#WTMPDB=""
+	GNOME_USE_SLIM=1
 	#ORPHAN_SYSVINIT_SCRIPTS=1
 	INSTALL_GNOME_SCREENSAVER=1
 	#USE_SDDM=1
@@ -120,7 +123,9 @@ elif test "$VERSION_ID" = "13" ; then
 	NTPDATE_DEB="ntpsec-ntpdate"
 	WGET=0
 	#WTMPDB="wtmpdb"
-	WTMPDB=""
+	# Don't remove is integratde with sysvinit 
+	#WTMPDB=""
+	GNOME_USE_SLIM=0
 	#ORPHAN_SYSVINIT_SCRIPTS=1
 	INSTALL_GNOME_SCREENSAVER=0
 	#USE_SDDM=1
@@ -218,13 +223,8 @@ if test $? -eq 0 ; then
 	INSTALL_DBUS=1
 	INSTALL_NM=1
 	INSTALL_NM_GNOME=1
-#	if test "x$VERSION_ID" = "x11" ; then
-#		INSTALL_GNOME_SCREENSAVER=1
-#	fi
-#	if test "x$VERSION_ID" = "x12" ; then
-#		INSTALL_GNOME_SCREENSAVER=1
-#	fi
 	# USES GDM3 but is problematic install slim instead
+	# GDM3 seems to work in trixie
 fi
 
 dpkg -L task-gnome-flashback-desktop > /dev/null 2>&1
@@ -236,13 +236,8 @@ if test $? -eq 0 ; then
 	INSTALL_DBUS=1
 	INSTALL_NM=1
 	INSTALL_NM_GNOME=1
-#	if test "x$VERSION_ID" = "x11" ; then
-#		INSTALL_GNOME_SCREENSAVER=1
-#	fi
-#	if test "x$VERSION_ID" = "x12" ; then
-#		INSTALL_GNOME_SCREENSAVER=1
-#	fi
 	# USES GDM3 but is problematic install slim instead
+	# GDM3 seems to work in trixie
 fi
 
 dpkg -L task-lxde-desktop > /dev/null 2>&1
@@ -398,9 +393,11 @@ fi
 
 # INSTALL DEVUAN PACKAGES TO INIT MIGRATION
 if test $GNOME -eq 1 ; then
-	echo "* Select slim as Display manager when prompted!                               *"
-	echo "* Hit Enter to continue                                                       *"
-	read -r DUMMY
+	if test $GNOME_USE_SLIM = 1 ; then
+		echo "* Select slim as Display manager when prompted!                               *"
+		echo "* Hit Enter to continue                                                       *"
+		read -r DUMMY
+	fi
 	if test $GNOME_FLASHBACK -eq 1 ; then
 		echo "Installing task-gnome-flashback-desktop"
 		apt install task-gnome-flashback-desktop --no-install-recommends -y  > /dev/null 2>&1
@@ -408,18 +405,20 @@ if test $GNOME -eq 1 ; then
 		echo "Installing task-gnome-desktop"
 		apt install task-gnome-desktop --no-install-recommends -y  > /dev/null 2>&1
 	fi
-	echo "Installing slim DM"
-	apt install slim -yq
-	# gnome-screensaver is needed because in bullseye screen locking
-	# is builtin in gdm3
-	if test $INSTALL_GNOME_SCREENSAVER -eq 1 ; then
-		echo "Installing gnome-screensaver" 
-		apt install gnome-screensaver -y  > /dev/null 2>&1
-		# add autostart entry for gnome-screensaver
-		ln -s /usr/share/applications/gnome-screensaver.desktop /etc/xdg/autostart/gnome-screensaver.desktop
+	if test $GNOME_USE_SLIM = 1 ; then
+		echo "Installing slim DM"
+		apt install slim -yq
+		# gnome-screensaver is needed because in bullseye screen locking
+		# is builtin in gdm3
+		if test $INSTALL_GNOME_SCREENSAVER -eq 1 ; then
+			echo "Installing gnome-screensaver" 
+			apt install gnome-screensaver -y  > /dev/null 2>&1
+			# add autostart entry for gnome-screensaver
+			ln -s /usr/share/applications/gnome-screensaver.desktop /etc/xdg/autostart/gnome-screensaver.desktop
+		fi
+		# DISABLE GDM3 TO AVOID BLACK SCREEN AT REBOOT - PARANOIA
+		systemctl disable gdm3  > /dev/null 2>&1
 	fi
-	# DISABLE GDM3 TO AVOID BLACK SCREEN AT REBOOT - PARANOIA
-	systemctl disable gdm3  > /dev/null 2>&1
 fi
 
 if test $LXDE -eq 1 ; then
@@ -630,8 +629,7 @@ plymouth \
 $LIBPLYMOUTH \
 udev \
 libudev1 \
-$SYSTEMD_TIMESYNCD \
-$WTMPDB"
+$SYSTEMD_TIMESYNCD"
 
 for DEB in $REMOVE_LIST
 do
@@ -800,8 +798,8 @@ echo "dpkg --purge --force-all systemd"; \
 if test -n "$LIBSYSTEMD_SHARED" ; then
 	echo "dpkg --purge --force-all libsystemd-shared" ; \
 fi
-# elogind reinstalled for PARANOIA
-echo "apt install --reinstall elogind"; \
+# elogind reinstalled for PARANOIA - Don't do that!
+# echo "apt install --reinstall elogind"; \
 echo "echo \"Setting date and time with ntpdate-debian\""; \
 echo "ntpdate-debian pool.ntp.org"; \
 echo "sleep 5"; \
