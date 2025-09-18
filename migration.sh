@@ -162,11 +162,34 @@ if test "$NETWORK" -ne 1 ; then
 fi
 #echo "Network Connectivity Status: OK"
 
+# STOP THE TIMERS FOR APT TO AVOID INTERFERENCES (FILE LOCKS)
+systemctl stop apt-daily.timer
+systemctl stop apt-daily-upgrade.timer
+
+# Fully update and upgrade your system before migration
+echo "Fully update and upgrade your system before migration"
+apt update
+if test $? -eq 0 ; then
+	echo "apt update failed, is another package management program running?"
+	echo "Exit and wait for the other instance to finish its job."
+	echo "Hit Enter to abort"; \
+	read -r ANS
+	exit 0
+fi
+apt full-upgrade
+if test $? -eq 0 ; then
+	echo "apt full-upgrade failed, is another package management program running?"
+	echo "Exit and wait for the other instance to finish its job."
+	echo "Hit Enter to abort"; \
+	read -r ANS
+	exit 0
+fi
+
 # DISCLAIMER #
 echo "Warning use at your own risk. BACKUP YOUR DATA FIRST!!!"
 echo "Are you sure? [y|n]"
 read -r ANS
-if test "$ANS" != "y" && "$ANS" != "Y"; then
+if test "$ANS" != "y" && test "$ANS" != "Y"; then
 	exit 0
 fi
 
@@ -310,7 +333,7 @@ if test $FOUND_DE -eq 0 ; then
 #	echo "that the network might not work on reboot!"
 	echo "Are you sure you want to continue? [y|n]"
 	read -r ANS
-	if test "x$ANS" != "xy" && "x$ANS" != "xY"; then
+	if test "$ANS" != "y" && test "$ANS" != "Y"; then
 		exit 0
 	fi
 fi
@@ -363,10 +386,6 @@ echo "Set higher preference for devuan packages"
 { echo "Package: *"; \
   echo "Pin: origin \"deb.devuan.org\""; \
   echo "Pin-Priority: 900"; } > /etc/apt/preferences.d/"$DEVUAN_CODENAME"
-
-# STOP THE TIMERS FOR APT TO AVOID INTERFERENCES (FILE LOCKS)
-systemctl stop apt-daily.timer
-systemctl stop apt-daily-upgrade.timer
 
 # INSTALL DEVUAN KEYRING
 echo "Installing $DEVUAN_KEYRING"
