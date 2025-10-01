@@ -551,7 +551,8 @@ if test "$VERSION_ID" = "12" ; then
 fi
 
 if test "$VERSION_ID" = "13" ; then
-	DOWNLOAD_LIST="$DOWNLOAD_LIST	orphan-sysvinit-scripts \
+	DOWNLOAD_LIST="$DOWNLOAD_LIST	libelogind-compat \
+									orphan-sysvinit-scripts \
 									chrony \
 									systemd-standalone-sysusers \
 									systemd-standalone-tmpfiles \
