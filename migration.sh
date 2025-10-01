@@ -43,6 +43,8 @@ INSTALL_NM_KDE=0
 _CONTRIB=""
 _NONFREE=""
 _FIRMWARENONFREE=""
+SLIM_INSTALLED=0
+GNOME_SCREENSAVER_INSTALLED=0
 
 . /etc/os-release
 
@@ -56,15 +58,14 @@ if test "$VERSION_ID" = "10" ; then
 	LIBSYSTEMD_SHARED=""
 	SYSTEMD_COREDUMP=""
 	INSTALL_DEBIAN_PULSEAUDIO_CONFIG_OVERRIDE=1
-	INSTALL_GNOME_SCREENSAVER=0
 	PAD=" "
 	NTPDATE=0
 	NTPDATE_DEB="ntpdate"
 	WGET=0
-	#WTMPDB=""
 	GNOME_USE_SLIM=1
-	#ORPHAN_SYSVINIT_SCRIPTS=0
-	#USE_SDDM=0
+	GNOME_INSTALL_SCREENSAVER=0
+	GNOME_FLASHBACK_USE_SLIM=1
+	GNOME_FLASHBACK_INSTALL_GNOME_SCREENSAVER=0
 	# DEVUAN KEYRING PACKAGE
 	DEVUAN_KEYRING="devuan-keyring_2022.09.04_all.deb"
 elif test "$VERSION_ID" = "11" ; then
@@ -80,11 +81,10 @@ elif test "$VERSION_ID" = "11" ; then
 	NTPDATE=0
 	NTPDATE_DEB="ntpdate"
 	WGET=0
-	#WTMPDB=""
 	GNOME_USE_SLIM=1
-	#ORPHAN_SYSVINIT_SCRIPTS=1
-	INSTALL_GNOME_SCREENSAVER=1
-	#USE_SDDM=0
+	GNOME_INSTALL_SCREENSAVER=1
+	GNOME_FLASHBACK_USE_SLIM=1
+	GNOME_FLASHBACK_INSTALL_GNOME_SCREENSAVER=1
 	# DEVUAN KEYRING PACKAGE
 	DEVUAN_KEYRING="devuan-keyring_2022.09.04_all.deb"
 elif test "$VERSION_ID" = "12" ; then
@@ -93,7 +93,6 @@ elif test "$VERSION_ID" = "12" ; then
 	LIBPLYMOUTH="libplymouth5"
 	IIO_SENSORS_PROXY=""
 	SYSTEMD_TIMESYNCD="systemd-timesyncd"
-	#SYSTEMD_RESOLVED="systemd-resolved"
 	LIBSYSTEMD_SHARED="libsystemd-shared"
 	SYSTEMD_COREDUMP="systemd-coredump"
 	INSTALL_DEBIAN_PULSEAUDIO_CONFIG_OVERRIDE=0
@@ -101,11 +100,10 @@ elif test "$VERSION_ID" = "12" ; then
 	NTPDATE=0
 	NTPDATE_DEB="ntpdate"
 	WGET=0
-	#WTMPDB=""
 	GNOME_USE_SLIM=1
-	#ORPHAN_SYSVINIT_SCRIPTS=1
-	INSTALL_GNOME_SCREENSAVER=1
-	#USE_SDDM=1
+	GNOME_INSTALL_SCREENSAVER=1
+	GNOME_FLASHBACK_USE_SLIM=1
+	GNOME_FLASHBACK_INSTALL_GNOME_SCREENSAVER=1
 	# CURRENT DEVUAN KEYRING PACKAGE
 	DEVUAN_KEYRING="devuan-keyring_2023.05.28_all.deb"
 elif test "$VERSION_ID" = "13" ; then
@@ -114,7 +112,6 @@ elif test "$VERSION_ID" = "13" ; then
 	LIBPLYMOUTH="libplymouth5"
 	IIO_SENSORS_PROXY=""
 	SYSTEMD_TIMESYNCD="systemd-timesyncd"
-	#SYSTEMD_RESOLVED="systemd-resolved"
 	LIBSYSTEMD_SHARED="libsystemd-shared"
 	SYSTEMD_COREDUMP="systemd-coredump"
 	INSTALL_DEBIAN_PULSEAUDIO_CONFIG_OVERRIDE=0
@@ -122,13 +119,11 @@ elif test "$VERSION_ID" = "13" ; then
 	NTPDATE=0
 	NTPDATE_DEB="ntpsec-ntpdate"
 	WGET=0
-	#WTMPDB="wtmpdb"
-	# Don't remove is integratde with sysvinit 
-	#WTMPDB=""
-	GNOME_USE_SLIM=0
-	#ORPHAN_SYSVINIT_SCRIPTS=1
-	INSTALL_GNOME_SCREENSAVER=0
-	#USE_SDDM=1
+	# Don't remove wtmpdb as it is integrated with sysvinit 
+	GNOME_USE_SLIM=1
+	GNOME_INSTALL_SCREENSAVER=0
+	GNOME_FLASHBACK_USE_SLIM=1
+	GNOME_FLASHBACK_INSTALL_GNOME_SCREENSAVER=1
 	# CURRENT DEVUAN KEYRING PACKAGE
 	DEVUAN_KEYRING="devuan-keyring_2025.08.09_all.deb"
 else
@@ -165,25 +160,7 @@ fi
 # STOP THE TIMERS FOR APT TO AVOID INTERFERENCES (FILE LOCKS)
 systemctl stop apt-daily.timer
 systemctl stop apt-daily-upgrade.timer
-
-# Fully update and upgrade your system before migration
-echo "Fully update and upgrade your system before migration"
-apt update
-if test $? -eq 0 ; then
-	echo "apt update failed, is another package management program running?"
-	echo "Exit and wait for the other instance to finish its job."
-	echo "Hit Enter to abort"; \
-	read -r ANS
-	exit 0
-fi
-apt full-upgrade
-if test $? -eq 0 ; then
-	echo "apt full-upgrade failed, is another package management program running?"
-	echo "Exit and wait for the other instance to finish its job."
-	echo "Hit Enter to abort"; \
-	read -r ANS
-	exit 0
-fi
+systemctl stop packagekit
 
 # DISCLAIMER #
 echo "Warning use at your own risk. BACKUP YOUR DATA FIRST!!!"
@@ -192,6 +169,25 @@ read -r ANS
 if test "$ANS" != "y" && test "$ANS" != "Y"; then
 	exit 0
 fi
+
+# Fully update and upgrade your system before migration
+#echo "Fully update and upgrade your system before migration"
+#apt update
+#if test $? -ne 0 ; then
+#	echo "apt update failed, is another package management program running?"
+#	echo "Exit and wait for the other instance to finish its job."
+#	echo "Hit Enter to abort"; \
+#	read -r ANS
+#	exit 0
+#fi
+#apt full-upgrade
+#if test $? -ne 0 ; then
+#	echo "apt full-upgrade failed, is another package management program running?"
+#	echo "Exit and wait for the other instance to finish its job."
+#	echo "Hit Enter to abort"; \
+#	read -r ANS
+#	exit 0
+#fi
 
 # ntpdate is deprecated in debian but still exists in
 # bullseye repos so we still use it here.
@@ -247,20 +243,19 @@ if test $? -eq 0 ; then
 	INSTALL_NM=1
 	INSTALL_NM_GNOME=1
 	# USES GDM3 but is problematic install slim instead
-	# GDM3 seems to work in trixie
+	# for debian 10,11,12. GDM3 seems to work in trixie
 fi
 
 dpkg -L task-gnome-flashback-desktop > /dev/null 2>&1
 if test $? -eq 0 ; then
 	echo "Detected GNOME FLASHBACK DE"
-	GNOME=1
+	#GNOME=1
 	GNOME_FLASHBACK=1
 	FOUND_DE=1
 	INSTALL_DBUS=1
 	INSTALL_NM=1
 	INSTALL_NM_GNOME=1
 	# USES GDM3 but is problematic install slim instead
-	# GDM3 seems to work in trixie
 fi
 
 dpkg -L task-lxde-desktop > /dev/null 2>&1
@@ -382,7 +377,7 @@ else
 fi
 # PIN PREFERENCE FOR DEVUAN PACKGES
 # TODO use mktemp /etc/apt/preferences.d/XXXXXXXXX ?
-echo "Set higher preference for devuan packages"
+echo "Setting higher priority for devuan packages"
 { echo "Package: *"; \
   echo "Pin: origin \"deb.devuan.org\""; \
   echo "Pin-Priority: 900"; } > /etc/apt/preferences.d/"$DEVUAN_CODENAME"
@@ -394,7 +389,7 @@ rm -f "$DEVUAN_KEYRING"
 
 # UPDATE
 echo "Updating repositories"
-apt update > /dev/null 2>&1
+apt update #> /dev/null 2>&1
 
 if test $FOUND_DE -eq 1 && test "$VERSION_ID" = "12" || test "$VERSION_ID" = "13"; then
 	echo "Installing Devuan default theme packages..."
@@ -412,31 +407,50 @@ fi
 
 # INSTALL DEVUAN PACKAGES TO INIT MIGRATION
 if test $GNOME -eq 1 ; then
+	echo "Installing task-gnome-desktop"
+	apt install task-gnome-desktop --no-install-recommends -y  > /dev/null 2>&1
 	if test $GNOME_USE_SLIM = 1 ; then
 		echo "* Select slim as Display manager when prompted!                               *"
 		echo "* Hit Enter to continue                                                       *"
 		read -r DUMMY
-	fi
-	if test $GNOME_FLASHBACK -eq 1 ; then
-		echo "Installing task-gnome-flashback-desktop"
-		apt install task-gnome-flashback-desktop --no-install-recommends -y  > /dev/null 2>&1
-	else
-		echo "Installing task-gnome-desktop"
-		apt install task-gnome-desktop --no-install-recommends -y  > /dev/null 2>&1
-	fi
-	if test $GNOME_USE_SLIM = 1 ; then
 		echo "Installing slim DM"
 		apt install slim -yq
-		# gnome-screensaver is needed because in bullseye screen locking
-		# is builtin in gdm3
-		if test $INSTALL_GNOME_SCREENSAVER -eq 1 ; then
-			echo "Installing gnome-screensaver" 
-			apt install gnome-screensaver -y  > /dev/null 2>&1
-			# add autostart entry for gnome-screensaver
-			ln -s /usr/share/applications/gnome-screensaver.desktop /etc/xdg/autostart/gnome-screensaver.desktop
-		fi
+		SLIM_INSTALLED=1
 		# DISABLE GDM3 TO AVOID BLACK SCREEN AT REBOOT - PARANOIA
 		systemctl disable gdm3  > /dev/null 2>&1
+	fi
+	# gnome-screensaver is needed because in bullseye screen locking
+	# is builtin in gdm3
+	if test $GNOME_INSTALL_SCREENSAVER -eq 1 ; then
+		echo "Installing gnome-screensaver" 
+		apt install gnome-screensaver -yq  > /dev/null 2>&1
+		# add autostart entry for gnome-screensaver
+		ln -s /usr/share/applications/gnome-screensaver.desktop /etc/xdg/autostart/gnome-screensaver.desktop
+		GNOME_SCREENSAVER_INSTALLED=1
+	fi
+
+fi
+
+if test $GNOME_FLASHBACK -eq 1; then
+	echo "Installing task-gnome-flashback-desktop"
+	apt install task-gnome-flashback-desktop --no-install-recommends -y  > /dev/null 2>&1
+	if test $GNOME_FLASHBACK_USE_SLIM = 1 && test $SLIM_INSTALLED -eq 0; then
+		echo "* Select slim as Display manager when prompted!                               *"
+		echo "* Hit Enter to continue                                                       *"
+		read -r DUMMY
+		echo "Installing slim DM"
+		apt install slim -yq
+		# DISABLE GDM3 TO AVOID BLACK SCREEN AT REBOOT - PARANOIA
+		systemctl disable gdm3  > /dev/null 2>&1
+	fi
+	# gnome-screensaver is needed because in bullseye screen locking
+	# is builtin in gdm3
+	if test $GNOME_FLASHBACK_INSTALL_GNOME_SCREENSAVER -eq 1 && test $GNOME_SCREENSAVER_INSTALLED -eq 0; then
+		echo "Installing gnome-screensaver" 
+		apt install gnome-screensaver -y  > /dev/null 2>&1
+		# add autostart entry for gnome-screensaver
+		ln -s /usr/share/applications/gnome-screensaver.desktop /etc/xdg/autostart/gnome-screensaver.desktop
+		GNOME_SCREENSAVER_INSTALLED=1
 	fi
 fi
 
@@ -449,13 +463,15 @@ fi
 if test $LXQT -eq 1 ; then
 	echo "Installing task-lxqt-desktop"
 	apt install task-lxqt-desktop --no-install-recommends -y > /dev/null 2>&1
-	echo "* Select slim as Display manager when prompted!                               *"
-	echo "* Hit Enter to continue                                                       *"
-	read -r DUMMY
-	echo "Installing slim DM"
-	apt install slim -yq
-	# PARANOIA
-	systemctl disable sddm
+	if test $SLIM_INSTALLED -eq 0 ; then
+		echo "* Select slim as Display manager when prompted!                               *"
+		echo "* Hit Enter to continue                                                       *"
+		read -r DUMMY
+		echo "Installing slim DM"
+		apt install slim -yq
+		# PARANOIA
+		systemctl disable sddm
+	fi
 fi
 
 if test $XFCE -eq 1 ; then
@@ -467,15 +483,16 @@ fi
 if test $KDE -eq 1 ; then
 	echo "Installing task-kde-desktop"
 	apt install task-kde-desktop --no-install-recommends -y > /dev/null 2>&1
-	echo "* Select slim as Display manager when prompted!                               *"
-	echo "* Hit Enter to continue                                                       *"
-	read -r DUMMY
-	echo "Installing slim DM"
-	apt install slim -yq
-	# PARANOIA
-	systemctl disable sddm
-	#systemctl disable slim
-
+	if test $SLIM_INSTALLED -eq 0 ; then
+		echo "* Select slim as Display manager when prompted!                               *"
+		echo "* Hit Enter to continue                                                       *"
+		read -r DUMMY
+		echo "Installing slim DM"
+		apt install slim -yq
+		# PARANOIA
+		systemctl disable sddm
+		#systemctl disable slim
+	fi
 fi
 
 if test $MATE -eq 1 ; then
@@ -534,8 +551,7 @@ if test "$VERSION_ID" = "12" ; then
 fi
 
 if test "$VERSION_ID" = "13" ; then
-	DOWNLOAD_LIST="$DOWNLOAD_LIST libelogind-compat \
-									orphan-sysvinit-scripts 
+	DOWNLOAD_LIST="$DOWNLOAD_LIST	orphan-sysvinit-scripts \
 									chrony \
 									systemd-standalone-sysusers \
 									systemd-standalone-tmpfiles \
@@ -619,7 +635,11 @@ if test $INSTALL_NM_GNOME -eq 1 ; then
 		echo "Installing libayatana-appindicator3-1"
 		echo "Installing libayatana-indicator3-7"
 		echo "Installing libayatana-ido3-0.4-0" 
-		dpkg -i --force-all ./network-manager-applet*.deb ./nm-connection-editor*.deb ./libayatana-appindicator3-1*.deb ./libayatana-indicator3-7*.deb ./libayatana-ido3*.deb> /dev/null 2>&1
+		dpkg -i --force-all ./network-manager-applet*.deb \
+							./nm-connection-editor*.deb \
+							./libayatana-appindicator3-1*.deb \
+							./libayatana-indicator3-7*.deb \
+							./libayatana-ido3*.deb> /dev/null 2>&1
 	else
 		echo "Installing network-manager-gnome" 
 		dpkg -i --force-all ./network-manager-gnome*.deb > /dev/null 2>&1
@@ -661,7 +681,7 @@ echo "Removing systemd-sysv"
 dpkg --purge --force-all systemd-sysv > /dev/null 2>&1
 # Don't remove it here we need it to reboot the box
 #dpkg --purge --force-all systemd
-if test "$VERSION_ID" != "13" ; then
+if test "$VERSION_ID" -lt "13"; then
 	# DETECT LIBSYSTEMD AND SAVE A COPY TO KEEP APT and SYSTEMCTL HAPPY
 	LIBSYSTEMD=$(dpkg -L libsystemd0 | grep ".so.0.")
 	echo "Saving a copy of '$LIBSYSTEMD'" 
@@ -828,8 +848,7 @@ echo "apt update"; \
 echo "apt upgrade"; \
 echo "apt dist-upgrade"; \
 
-# Cannot remove libsystemd0 in excalibur to much stuff linked to it
-if test "$VERSION_ID" != "13" ; then
+if test "$VERSION_ID" -lt "13"; then
 	if test $DEBUG -eq 0 ; then
 		echo "echo \"Removing saved copy of $LIBSYSTEMD.bak\"" ; \
 		echo "rm -f $LIBSYSTEMD".bak ; \
@@ -842,6 +861,7 @@ if test "$VERSION_ID" != "13" ; then
 		echo "fi" ;
 	fi
 fi
+
 # remove ntpdate first so sucked in dependencies are removed by autoremove
 if test $NTPDATE -eq 1 ; then
 	echo "apt remove -y $NTPDATE_DEB"; \
