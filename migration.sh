@@ -36,6 +36,7 @@ KDE=0
 MATE=0
 CINNAMON=0
 NETWORK=0
+INSTALL_SLIM=0
 INSTALL_DBUS=0
 INSTALL_NM=0
 INSTALL_NM_GNOME=0
@@ -43,7 +44,6 @@ INSTALL_NM_KDE=0
 _CONTRIB=""
 _NONFREE=""
 _FIRMWARENONFREE=""
-SLIM_INSTALLED=0
 GNOME_SCREENSAVER_INSTALLED=0
 
 . /etc/os-release
@@ -408,14 +408,10 @@ fi
 # INSTALL DEVUAN PACKAGES TO INIT MIGRATION
 if test $GNOME -eq 1 ; then
 	echo "Installing task-gnome-desktop"
-	apt install task-gnome-desktop --no-install-recommends -y  > /dev/null 2>&1
+	apt-get install task-gnome-desktop --no-install-recommends -y  > /dev/null 2>&1
 	if test $GNOME_USE_SLIM = 1 ; then
-		echo "* Select slim as Display manager when prompted!                               *"
-		echo "* Hit Enter to continue                                                       *"
-		read -r DUMMY
-		echo "Installing slim DM"
-		apt install slim -yq
-		SLIM_INSTALLED=1
+		INSTALL_SLIM=1
+		apt-get download slim > /dev/null 2>&1
 		# DISABLE GDM3 TO AVOID BLACK SCREEN AT REBOOT - PARANOIA
 		systemctl disable gdm3  > /dev/null 2>&1
 	fi
@@ -423,7 +419,7 @@ if test $GNOME -eq 1 ; then
 	# is builtin in gdm3
 	if test $GNOME_INSTALL_SCREENSAVER -eq 1 ; then
 		echo "Installing gnome-screensaver" 
-		apt install gnome-screensaver -yq  > /dev/null 2>&1
+		apt install gnome-screensaver > /dev/null 2>&1
 		# add autostart entry for gnome-screensaver
 		ln -s /usr/share/applications/gnome-screensaver.desktop /etc/xdg/autostart/gnome-screensaver.desktop
 		GNOME_SCREENSAVER_INSTALLED=1
@@ -433,13 +429,11 @@ fi
 
 if test $GNOME_FLASHBACK -eq 1; then
 	echo "Installing task-gnome-flashback-desktop"
-	apt install task-gnome-flashback-desktop --no-install-recommends -y  > /dev/null 2>&1
-	if test $GNOME_FLASHBACK_USE_SLIM = 1 && test $SLIM_INSTALLED -eq 0; then
-		echo "* Select slim as Display manager when prompted!                               *"
-		echo "* Hit Enter to continue                                                       *"
-		read -r DUMMY
-		echo "Installing slim DM"
-		apt install slim -yq
+	apt-get install task-gnome-flashback-desktop --no-install-recommends -y  > /dev/null 2>&1
+#	if test $GNOME_FLASHBACK_USE_SLIM = 1 && test $SLIM_INSTALLED -eq 0; then
+	if test $GNOME_FLASHBACK_USE_SLIM = 1 ; then
+		apt-get download slim > /dev/null 2>&1
+		INSTALL_SLIM=1
 		# DISABLE GDM3 TO AVOID BLACK SCREEN AT REBOOT - PARANOIA
 		systemctl disable gdm3  > /dev/null 2>&1
 	fi
@@ -447,7 +441,7 @@ if test $GNOME_FLASHBACK -eq 1; then
 	# is builtin in gdm3
 	if test $GNOME_FLASHBACK_INSTALL_GNOME_SCREENSAVER -eq 1 && test $GNOME_SCREENSAVER_INSTALLED -eq 0; then
 		echo "Installing gnome-screensaver" 
-		apt install gnome-screensaver -y  > /dev/null 2>&1
+		apt install gnome-screensaver -y > /dev/null 2>&1
 		# add autostart entry for gnome-screensaver
 		ln -s /usr/share/applications/gnome-screensaver.desktop /etc/xdg/autostart/gnome-screensaver.desktop
 		GNOME_SCREENSAVER_INSTALLED=1
@@ -904,9 +898,28 @@ if test $LXQT -eq 1 || test $LXDE -eq 1 || test $SERVER -eq 1 ; then
 fi
 
 # DONE
-echo "You can reboot now"
 
 # CLEANUP
 rm -f /etc/apt/preferences.d/"$DEVUAN_CODENAME"
 # TODO STOP THE CRON.DAILY JOBS FOR APT TO AVOID INTERFERENCES (FILE LOCKS) IN STAGE 2
 # and add a cleanup in stage2 script
+#echo "You can reboot now"
+if test $INSTALL_SLIM -eq 1 ; then
+	echo "* Select slim as Display manager when prompted!                               *"
+	echo "* then the system will REBOOT!!!                                              *"
+	echo "* Hit Enter to continue                                                       *"
+	read -r DUMMY
+	echo "Installing slim DM"
+	dpkg -i ./slim_*.deb
+	rm slim_*.deb
+else
+	echo "* The system will REBOOT!!!                                                   *"
+	echo "* Hit Enter to continue                                                       *"
+	read -r DUMMY
+fi
+for STR in "1" "9" "8" "7" "6" "5" "4" "3" "2" "1" "0" "Rebooting..."
+do
+	echo "$STR"
+	sleep 1
+done
+systemctl reboot
