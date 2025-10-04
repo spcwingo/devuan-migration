@@ -114,6 +114,7 @@ elif test "$VERSION_ID" = "13" ; then
 	SYSTEMD_TIMESYNCD="systemd-timesyncd"
 	LIBSYSTEMD_SHARED="libsystemd-shared"
 	SYSTEMD_COREDUMP="systemd-coredump"
+	AVAHI_UTILS=""
 	INSTALL_DEBIAN_PULSEAUDIO_CONFIG_OVERRIDE=0
 	PAD=""
 	NTPDATE=0
@@ -158,9 +159,9 @@ fi
 #echo "Network Connectivity Status: OK"
 
 # STOP THE TIMERS FOR APT TO AVOID INTERFERENCES (FILE LOCKS)
-systemctl stop apt-daily.timer
-systemctl stop apt-daily-upgrade.timer
-systemctl stop packagekit
+systemctl stop apt-daily.timer > /dev/null 2>&1
+systemctl stop apt-daily-upgrade.timer > /dev/null 2>&1
+systemctl stop packagekit > /dev/null 2>&1
 
 # DISCLAIMER #
 echo "Warning use at your own risk. BACKUP YOUR DATA FIRST!!!"
@@ -264,6 +265,8 @@ if test $? -eq 0 ; then
 	LXDE=1
 	FOUND_DE=1
 	INSTALL_DBUS=1
+	AVAHI_UTILS="avahi-utils"
+	# USES LIGHTDM in debian 13
 	# USES CONNMAN in debian 11 and 12
 	# USES WICD in debian 10
 fi
@@ -568,6 +571,7 @@ if test "$VERSION_ID" = "13" ; then
 									libavahi-core7 \
 									libavahi-common-data \
 									libavahi-glib1 \
+									$AVAHI_UTILS \
 									avahi-daemon"
 fi
 
@@ -741,6 +745,7 @@ if test "$VERSION_ID" = "12" || test "$VERSION_ID" = "13"; then
 									libavahi-core7 \
 									libavahi-common-data \
 									libavahi-glib1 \
+									$AVAHI_UTILS \
 									avahi-daemon"
 	fi
 else
@@ -826,11 +831,11 @@ echo "You can find these instructions in the file: $PWD/$INFOTMP"
 echo "echo \"Setting PATH=/bin:/usr/bin:/sbin:/usr/sbin\""; \
 echo "export PATH=/bin:/usr/bin:/sbin:/usr/sbin"; \
 if test -n "$SYSTEMD_COREDUMP" ; then
-	echo "dpkg --purge --force-all systemd-coredump" ; \
+	echo "dpkg --purge --force-all systemd-coredump > /dev/null 2>&1" ; \
 fi
 echo "dpkg --purge --force-all systemd"; \
 if test -n "$LIBSYSTEMD_SHARED" ; then
-	echo "dpkg --purge --force-all libsystemd-shared" ; \
+	echo "dpkg --purge --force-all libsystemd-shared > /dev/null 2>&1" ; \
 fi
 # elogind reinstalled for PARANOIA - Don't do that!
 # it restarts elogind and messes up the current user session
@@ -917,7 +922,7 @@ else
 	echo "* Hit Enter to continue                                                       *"
 	read -r DUMMY
 fi
-for STR in "1" "9" "8" "7" "6" "5" "4" "3" "2" "1" "0" "Rebooting..."
+for STR in "10" "9" "8" "7" "6" "5" "4" "3" "2" "1" "0" "Rebooting..."
 do
 	echo "$STR"
 	sleep 1
