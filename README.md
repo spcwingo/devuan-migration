@@ -10,6 +10,8 @@ b) Debian bullseye to Devuan chimaera
 
 c) Debian bookworm to Devuan daedalus
 
+d) Debian trixie to Devuan excalibur (alpha)
+
 Supported DE's:
 1) GNOME/GNOME FLASHBACK
 2) LXDE
