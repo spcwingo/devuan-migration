@@ -7,8 +7,8 @@
 # Supported OS versions:                                    #
 # a) Debian buster to Devuan beowulf                        #
 # b) Debian bullseye to Devuan chimaera                     #
-# c) Debian bookworm to devuan daedalus                     #
-# d) Debian trixie   to devuan excalibur (alpha)            #
+# c) Debian bookworm to Devuan daedalus                     #
+# d) Debian trixie   to Devuan excalibur (alpha)            #
 #                                                           #
 # Supported DE's:                                           #
 # 1) GNOME/GNOME FLASHBACK                                  #
