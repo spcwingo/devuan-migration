@@ -291,6 +291,7 @@ if test $? -eq 0 ; then
 	INSTALL_DBUS=1
 	INSTALL_NM=1
 	INSTALL_NM_GNOME=1
+	AVAHI_UTILS="avahi-utils"
 fi
 
 dpkg -L task-kde-desktop > /dev/null 2>&1
