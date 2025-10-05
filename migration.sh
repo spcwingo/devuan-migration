@@ -46,6 +46,7 @@ _NONFREE=""
 _FIRMWARENONFREE=""
 GNOME_SCREENSAVER_INSTALLED=0
 
+# shellcheck source=/dev/null
 . /etc/os-release
 
 # Prepare for next Debian release and detect version
@@ -277,6 +278,7 @@ if test $? -eq 0 ; then
 	LXQT=1
 	FOUND_DE=1
 	INSTALL_DBUS=1
+	AVAHI_UTILS="avahi-utils"
 	# USES CONNMAN in debian 10, debian 11 and debian 12
 	# USES SDDM but is problematic install slim instead
 fi
@@ -360,7 +362,7 @@ fi
 # Cleanup in case of failure would be easier this way.
 # TODO add also deb-src repos?
 # Check if repos were already added
-if test $(grep -c "$DEVUAN_CODENAME" /etc/apt/sources.list) -gt 0 ; then
+if test "$(grep -c "$DEVUAN_CODENAME" /etc/apt/sources.list)" -gt 0 ; then
 	echo "Seems that the $DEVUAN_CODENAME repositories were already added to your /etc/apt/sorces.list file"
 	echo "Please check that there are these lines:"
 	echo "deb http://deb.devuan.org/merged $DEVUAN_CODENAME main$_CONTRIB$_NONFREE$_FIRMWARENONFREE"
@@ -460,14 +462,12 @@ fi
 if test $LXQT -eq 1 ; then
 	echo "Installing task-lxqt-desktop"
 	apt install task-lxqt-desktop --no-install-recommends -y > /dev/null 2>&1
-	if test $SLIM_INSTALLED -eq 0 ; then
-		echo "* Select slim as Display manager when prompted!                               *"
-		echo "* Hit Enter to continue                                                       *"
-		read -r DUMMY
-		echo "Installing slim DM"
-		apt install slim -yq
-		# PARANOIA
-		systemctl disable sddm
+	# SDDM works in trixie just it starts without devuan theme
+	if test $FOUND_DE -eq 1 && test "$VERSION_ID" -lt 13; then
+		apt-get download slim > /dev/null 2>&1
+		INSTALL_SLIM=1
+		# DISABLE SDDM TO AVOID BLACK SCREEN AT REBOOT - PARANOIA
+		systemctl disable sddm  > /dev/null 2>&1
 	fi
 fi
 
@@ -480,10 +480,10 @@ fi
 if test $KDE -eq 1 ; then
 	echo "Installing task-kde-desktop"
 	apt install task-kde-desktop --no-install-recommends -y > /dev/null 2>&1
-	if test $SLIM_INSTALLED -eq 0 ; then
+	if test "$SLIM_INSTALLED" -eq 0 ; then
 		echo "* Select slim as Display manager when prompted!                               *"
-		echo "* Hit Enter to continue                                                       *"
-		read -r DUMMY
+		printf '* Hit Enter to continue                                                       *'
+		dd count=1 1>/dev/null 2>&1
 		echo "Installing slim DM"
 		apt install slim -yq
 		# PARANOIA
@@ -881,8 +881,8 @@ echo "apt install bootlogd"; \
 echo "update-grub"; \
 # to silence a warning with debian 12
 # echo "apt install geoclue-2.0" ; \
-echo "echo \"Hit Enter to reboot\""; \
-echo "read -r DUMMY"; \
+echo "printf 'Hit Enter to reboot'"; \
+echo "dd count=1 1>/dev/null 2>&1"; \
 echo "reboot"; } > "$PWD"/migration-stage2.sh
 
 chmod 766 "$PWD/migration-stage2.sh"
@@ -892,8 +892,8 @@ chmod 666 "$PWD/$INFOTMP"
 
 if test $LXQT -eq 1 || test $LXDE -eq 1 || test $SERVER -eq 1 ; then
 	# WAIT FOR USER TO READ
-	echo "Hit Enter to continue"
-	read -r DUMMY
+	printf '* Hit Enter to continue                                                       *'
+	dd count=1 1>/dev/null 2>&1
 	echo "Do you want to edit /etc/network/interfaces now? [y|n]"
 	read -r ANS
 	if test "$ANS" = "y" || test "$ANS" = "Y"; then
@@ -912,15 +912,15 @@ rm -f /etc/apt/preferences.d/"$DEVUAN_CODENAME"
 if test $INSTALL_SLIM -eq 1 ; then
 	echo "* Select slim as Display manager when prompted!                               *"
 	echo "* then the system will REBOOT!!!                                              *"
-	echo "* Hit Enter to continue                                                       *"
-	read -r DUMMY
+	printf '* Hit Enter to continue                                                       *'
+	dd count=1 1>/dev/null 2>&1
 	echo "Installing slim DM"
 	dpkg -i ./slim_*.deb
 	rm slim_*.deb
 else
 	echo "* The system will REBOOT!!!                                                   *"
-	echo "* Hit Enter to continue                                                       *"
-	read -r DUMMY
+	printf '* Hit Enter to continue or Ctrl + C to abort                                  *'
+	dd count=1 1>/dev/null 2>&1
 fi
 for STR in "10" "9" "8" "7" "6" "5" "4" "3" "2" "1" "0" "Rebooting..."
 do
