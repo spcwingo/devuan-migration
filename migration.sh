@@ -280,7 +280,8 @@ if test $? -eq 0 ; then
 	INSTALL_DBUS=1
 	AVAHI_UTILS="avahi-utils"
 	# USES CONNMAN in debian 10, debian 11 and debian 12
-	# USES SDDM but is problematic install slim instead
+	# USES SDDM in debian 13
+	# INSTALL slim instead in debian 12,11,10
 fi
 
 dpkg -L task-xfce-desktop > /dev/null 2>&1
@@ -292,6 +293,7 @@ if test $? -eq 0 ; then
 	INSTALL_NM=1
 	INSTALL_NM_GNOME=1
 	AVAHI_UTILS="avahi-utils"
+	# USES LIGHTDM in debian 13
 fi
 
 dpkg -L task-kde-desktop > /dev/null 2>&1
@@ -302,7 +304,8 @@ if test $? -eq 0 ; then
 	INSTALL_DBUS=1
 	INSTALL_NM=1
 	INSTALL_NM_KDE=1
-	# USES SDDM but is problematic install slim instead
+	# USES SDDM in debian 13
+	# INSTALL slim instead in debian 12,11,10
 fi
 
 dpkg -L task-mate-desktop > /dev/null 2>&1
@@ -329,9 +332,6 @@ if test $FOUND_DE -eq 0 ; then
 	SERVER=1
 	echo "No supported Desktop Environment detected!"
 	echo "Server migration is NOT supported!!!"
-#	echo "Is this a server?"
-#	echo "If you are logged in remotely with SSH be aware"
-#	echo "that the network might not work on reboot!"
 	echo "Are you sure you want to continue? [y|n]"
 	read -r ANS
 	if test "$ANS" != "y" && test "$ANS" != "Y"; then
@@ -436,7 +436,6 @@ fi
 if test $GNOME_FLASHBACK -eq 1; then
 	echo "Installing task-gnome-flashback-desktop"
 	apt-get install task-gnome-flashback-desktop --no-install-recommends -y  > /dev/null 2>&1
-#	if test $GNOME_FLASHBACK_USE_SLIM = 1 && test $SLIM_INSTALLED -eq 0; then
 	if test $GNOME_FLASHBACK_USE_SLIM = 1 ; then
 		apt-get download slim > /dev/null 2>&1
 		INSTALL_SLIM=1
@@ -481,15 +480,12 @@ fi
 if test $KDE -eq 1 ; then
 	echo "Installing task-kde-desktop"
 	apt install task-kde-desktop --no-install-recommends -y > /dev/null 2>&1
-	if test "$SLIM_INSTALLED" -eq 0 ; then
-		echo "* Select slim as Display manager when prompted!                               *"
-		printf '* Hit Enter to continue                                                       *'
-		dd count=1 1>/dev/null 2>&1
-		echo "Installing slim DM"
-		apt install slim -yq
-		# PARANOIA
-		systemctl disable sddm
-		#systemctl disable slim
+	# SDDM works in trixie just it starts without devuan theme and looks ugly
+	if test $FOUND_DE -eq 1 && test "$VERSION_ID" -lt 13; then
+		apt-get download slim > /dev/null 2>&1
+		INSTALL_SLIM=1
+		# DISABLE SDDM TO AVOID BLACK SCREEN AT REBOOT - PARANOIA
+		systemctl disable sddm  > /dev/null 2>&1
 	fi
 fi
 
