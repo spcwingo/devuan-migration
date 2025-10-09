@@ -37,6 +37,7 @@ MATE=0
 CINNAMON=0
 NETWORK=0
 INSTALL_SLIM=0
+FIX_SDDM_THEME=0
 INSTALL_DBUS=0
 INSTALL_NM=0
 INSTALL_NM_GNOME=0
@@ -282,6 +283,9 @@ if test $? -eq 0 ; then
 	# USES CONNMAN in debian 10, debian 11 and debian 12
 	# USES SDDM in debian 13
 	# INSTALL slim instead in debian 12,11,10
+	#if test "$VERSION_ID" = "13"; then
+	#	FIX_SDDM_THEME=1
+	#fi
 fi
 
 dpkg -L task-xfce-desktop > /dev/null 2>&1
@@ -306,6 +310,9 @@ if test $? -eq 0 ; then
 	INSTALL_NM_KDE=1
 	# USES SDDM in debian 13
 	# INSTALL slim instead in debian 12,11,10
+	if test "$VERSION_ID" = "13"; then
+		FIX_SDDM_THEME=1
+	fi
 fi
 
 dpkg -L task-mate-desktop > /dev/null 2>&1
@@ -825,12 +832,12 @@ echo "**************************************************************************
 echo "You can find these instructions in the file: $PWD/$INFOTMP"
 
 { echo "#!/bin/sh"; \
-echo "echo \"Setting PATH=/bin:/usr/bin:/sbin:/usr/sbin\""; \
+echo "echo \"Setting PATH=/bin:/usr/bin:/sbin:/usr/sbin\"" ; \
 echo "export PATH=/bin:/usr/bin:/sbin:/usr/sbin"; \
 if test -n "$SYSTEMD_COREDUMP" ; then
 	echo "dpkg --purge --force-all systemd-coredump > /dev/null 2>&1" ; \
 fi
-echo "dpkg --purge --force-all systemd"; \
+echo "dpkg --purge --force-all systemd > /dev/null 2>&1" ; \
 if test -n "$LIBSYSTEMD_SHARED" ; then
 	echo "dpkg --purge --force-all libsystemd-shared > /dev/null 2>&1" ; \
 fi
@@ -905,7 +912,19 @@ fi
 rm -f /etc/apt/preferences.d/"$DEVUAN_CODENAME"
 # TODO STOP THE CRON.DAILY JOBS FOR APT TO AVOID INTERFERENCES (FILE LOCKS) IN STAGE 2
 # and add a cleanup in stage2 script
-#echo "You can reboot now"
+
+if test $FIX_SDDM_THEME -eq 1 ; then
+	# I suspect this will not work if run from a root login shell:
+	#MIGRATION_USER=$(ps -o user= "$(ps -o ppid= "$(ps -o ppid= $PPID)")")
+	#su "$MIGRATION_USER" -c '/usr/bin/plasma-apply-wallpaperimage -f stretch /usr/share/images/desktop-base/your-way_sapphire_narrow-large.svg'
+	# This will produce leftovers and future conflicts:
+	#cp -r /usr/share/sddm/themes/breeze/faces/ /usr/share/sddm/themes/debian-breeze/
+	# Hack to fix SDDM background ;-P
+	{ echo ""; \
+	echo "[General]"; \
+	echo "background=/usr/share/images/desktop-base/your-way_sapphire_narrow-large.svg"; \
+	echo "type=image"; } >> /usr/share/sddm/themes/debian-breeze/theme.conf.user
+fi
 if test $INSTALL_SLIM -eq 1 ; then
 	echo "* Select slim as Display manager when prompted!                               *"
 	echo "* then the system will REBOOT!!!                                              *"
@@ -917,8 +936,8 @@ if test $INSTALL_SLIM -eq 1 ; then
 else
 	echo "* The system will REBOOT!!!                                                   *"
 	printf '* Hit Enter to continue or Ctrl + C to abort                                  *'
-	dd count=1 1>/dev/null 2>&1
 fi
+dd count=1 1>/dev/null 2>&1
 for STR in "10" "9" "8" "7" "6" "5" "4" "3" "2" "1" "0" "Rebooting..."
 do
 	echo "$STR"
