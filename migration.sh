@@ -500,6 +500,7 @@ if test $MATE -eq 1 ; then
 	# Don't install recommends for task-mate-desktop as it sucks in wicd but
 	# migrating user is used to network-manager and this will spoil his experience.
 	apt install task-mate-desktop --no-install-recommends -y
+	# Uses LIGHTDM in Debian 13
 fi
 
 if test $CINNAMON -eq 1 ; then
