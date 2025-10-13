@@ -59,6 +59,8 @@ if test "$VERSION_ID" = "10" ; then
 	SYSTEMD_TIMESYNCD=""
 	LIBSYSTEMD_SHARED=""
 	SYSTEMD_COREDUMP=""
+	AVAHI_UTILS=""
+	LIBAVAHI_UI_GTK3=""
 	INSTALL_DEBIAN_PULSEAUDIO_CONFIG_OVERRIDE=1
 	PAD=" "
 	NTPDATE=0
@@ -78,6 +80,8 @@ elif test "$VERSION_ID" = "11" ; then
 	SYSTEMD_TIMESYNCD="systemd-timesyncd"
 	LIBSYSTEMD_SHARED=""
 	SYSTEMD_COREDUMP=""
+	AVAHI_UTILS=""
+	LIBAVAHI_UI_GTK3=""
 	INSTALL_DEBIAN_PULSEAUDIO_CONFIG_OVERRIDE=0
 	PAD=""
 	NTPDATE=0
@@ -97,6 +101,8 @@ elif test "$VERSION_ID" = "12" ; then
 	SYSTEMD_TIMESYNCD="systemd-timesyncd"
 	LIBSYSTEMD_SHARED="libsystemd-shared"
 	SYSTEMD_COREDUMP="systemd-coredump"
+	AVAHI_UTILS=""
+	LIBAVAHI_UI_GTK3=""
 	INSTALL_DEBIAN_PULSEAUDIO_CONFIG_OVERRIDE=0
 	PAD=""
 	NTPDATE=0
@@ -117,6 +123,7 @@ elif test "$VERSION_ID" = "13" ; then
 	LIBSYSTEMD_SHARED="libsystemd-shared"
 	SYSTEMD_COREDUMP="systemd-coredump"
 	AVAHI_UTILS=""
+	LIBAVAHI_UI_GTK3=""
 	INSTALL_DEBIAN_PULSEAUDIO_CONFIG_OVERRIDE=0
 	PAD=""
 	NTPDATE=0
@@ -333,6 +340,11 @@ if test $? -eq 0 ; then
 	INSTALL_DBUS=1
 	INSTALL_NM=1
 	INSTALL_NM_GNOME=1
+	AVAHI_UTILS="avahi-utils"
+	if test "$VERSION_ID" = "13"; then
+		LIBAVAHI_UI_GTK3="libavahi-ui-gtk3-0"
+	fi
+	# USES LIGHTDM in debian 13
 fi
 
 if test $FOUND_DE -eq 0 ; then
@@ -469,7 +481,8 @@ fi
 if test $LXQT -eq 1 ; then
 	echo "Installing task-lxqt-desktop"
 	apt install task-lxqt-desktop --no-install-recommends -y > /dev/null 2>&1
-	# SDDM works in trixie just it starts without devuan theme
+	# SDDM works in trixie just it starts without devuan theme 
+	# but is acceptable (Doesn't need FIX_SDDM_THEME)
 	if test $FOUND_DE -eq 1 && test "$VERSION_ID" -lt 13; then
 		apt-get download slim > /dev/null 2>&1
 		INSTALL_SLIM=1
@@ -505,6 +518,7 @@ fi
 
 if test $CINNAMON -eq 1 ; then
 	apt install task-cinnamon-desktop -y
+	# Uses LIGHTDM in Debian 13
 fi
 
 # WARNING you should do this migration by hand
@@ -577,6 +591,7 @@ if test "$VERSION_ID" = "13" ; then
 									libavahi-common-data \
 									libavahi-glib1 \
 									$AVAHI_UTILS \
+									$LIBAVAHI_UI_GTK3 \
 									avahi-daemon"
 fi
 
@@ -751,6 +766,7 @@ if test "$VERSION_ID" = "12" || test "$VERSION_ID" = "13"; then
 									libavahi-common-data \
 									libavahi-glib1 \
 									$AVAHI_UTILS \
+									$LIBAVAHI_UI_GTK3 \
 									avahi-daemon"
 	fi
 else
