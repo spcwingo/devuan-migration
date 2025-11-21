@@ -236,7 +236,7 @@ OUT=""
 
 # DOWNLOAD DEVUAN KEYRING AND IMPLICIT TEST FOR NETWORK
 echo "Downloading Devuan Keyring: $DEVUAN_KEYRING"
-wget http://deb.devuan.org/devuan/pool/main/d/devuan-keyring/"$DEVUAN_KEYRING"  > /dev/null 2>&1
+wget http://deb.devuan.org/merged/pool/DEVUAN/main/d/devuan-keyring/"$DEVUAN_KEYRING" > /dev/null 2>&1
 if test $? -ne 0 ; then
 	echo "Could not download Devuan Keyring: $DEVUAN_KEYRING"
 	echo "Exiting..."
